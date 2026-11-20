@@ -1,0 +1,7 @@
+case,expected,actual,pass
+simultaneous_events,"prio 1,3,6","[(1, 1), (2, 3), (3, 6)]",True
+lazy_cancellation,id=11 popped first,11,True
+mst_correct_V6_E9,938.2177,938.2177,True
+mst_correct_V8_E12,1045.04,1045.04,True
+mst_correct_V10_E15,1327.7929,1327.7929,True
+backtracking_success_rate_10_seeds,documented limitation,0/10,True

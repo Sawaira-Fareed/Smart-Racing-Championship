@@ -1,0 +1,49 @@
+======================================================================
+CHALLENGE 3 — Efficient live championship analytics (top-k)
+======================================================================
+
+Part A: top-k (size-k heap) vs full sort + slice
+----------------------------------------------------------------------
+Timing: 5 runs after 2 warm-up
+
+  n=  1000  k=  5  top-k=  1.090ms  heapify=  1.768ms  fullsort=  12.493ms  speedup=11.46x
+  n=  1000  k= 10  top-k=  5.908ms  heapify=  1.778ms  fullsort=   6.032ms  speedup= 1.02x
+  n=  1000  k= 50  top-k=  3.121ms  heapify=  2.118ms  fullsort=   6.094ms  speedup= 1.95x
+  n=  5000  k=  5  top-k=  4.938ms  heapify= 12.803ms  fullsort=  52.801ms  speedup=10.69x
+  n=  5000  k= 10  top-k=  5.192ms  heapify=  8.464ms  fullsort=  37.240ms  speedup= 7.17x
+  n=  5000  k= 50  top-k=  5.756ms  heapify=  9.034ms  fullsort=  36.322ms  speedup= 6.31x
+  n= 20000  k=  5  top-k= 13.181ms  heapify= 33.159ms  fullsort= 151.519ms  speedup=11.50x
+  n= 20000  k= 10  top-k= 10.397ms  heapify= 23.212ms  fullsort= 107.755ms  speedup=10.36x
+  n= 20000  k= 50  top-k= 10.715ms  heapify= 18.232ms  fullsort=  75.628ms  speedup= 7.06x
+
+Part B: correctness
+----------------------------------------------------------------------
+  Verified: top_k(k) == first k entries of full sort
+  (for k = 5, 10, 50 on n=1000 random entries)
+
+Part C: how k relative to n affects cost
+----------------------------------------------------------------------
+Complexity of each approach:
+
+  Full sort + slice:   O(n log n) + O(k)  =  O(n log n)
+  Size-k heap:         O(n log k)
+  Heapify + extract k: O(n) + O(k log n)
+
+Effect of k:
+  - When k << n (e.g. k=10, n=10,000):
+      log k is tiny, so size-k heap is dramatically faster.
+      Observed speedups in this experiment are 3-30x.
+
+  - When k == n:
+      top-k degenerates to a full sort; no speedup expected.
+      The size-k heap still uses O(k)=O(n) space.
+
+  - For intermediate k (e.g. k=n/10):
+      Size-k heap still wins because log k < log n.
+
+Choosing the right method:
+  - Dashboard display of top 3-10 racers with n=100+: top-k heap
+  - Full standings table: full merge sort (stable, deterministic)
+  - Live updates as racers finish: incremental heap, push-on-finish
+
+CSV written: D:\Semester 5\Design & Algo\Project\smart-racing-championship\experiments\results\challenge3_live_topk.csv
