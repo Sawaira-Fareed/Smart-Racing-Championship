@@ -1,4 +1,4 @@
-=== START ===
+
 # Smart Racing Championship — Execution Guide
 
 How to run, test, and verify the project from a clean checkout.
@@ -260,4 +260,3 @@ Group members (registration numbers to be filled before submission):
 - 24I-XXXX — Member A — core, routing, sorting
 - 24I-YYYY — Member B — engine, events, AI
 - 24I-ZZZZ — Member C — DP, greedy, MST, tracks
-=== END ===
