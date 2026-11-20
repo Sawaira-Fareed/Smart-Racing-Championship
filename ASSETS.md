@@ -1,4 +1,4 @@
-=== START ===
+
 # Smart Racing Championship — Assets Plan
 
 Downloaded: Kenney Racing Pack (CC0) — 111 sprites, 4 tilesheets, 1 tilemap
@@ -137,4 +137,3 @@ python run.py
 ## License note for report
 
 "Car sprites are from the Kenney Racing Pack, released under CC0 1.0 (public domain). No attribution is required; we credit Kenney here as good practice. The pack is not modified beyond scaling to 32x32."
-=== END ===
