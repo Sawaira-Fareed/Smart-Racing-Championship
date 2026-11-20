@@ -1,262 +1,396 @@
-# 🏁 Smart Racing Championship
 
-A 2D top-down racing game built in **Python + Pygame** that demonstrates **12 mandatory algorithms** from the Design & Analysis of Algorithms course. This is an **algorithms project**, not a graphics project — every algorithm is wired into real gameplay, not demonstrated separately.
+# Smart Racing Championship
 
-> **Course:** Design & Analysis of Algorithms
-> **Deadline:** 05 December 2026, 11:59 PM
-> **Group size:** 3 members
+A 2D top-down racing game built in Python + Pygame that demonstrates 12 mandatory algorithms from the Design & Analysis of Algorithms course. Every algorithm is wired into real gameplay, not demonstrated separately.
 
----
-
-## 📖 The Story
-
-Imagine a racing championship where the track is not a fixed painted road — it's a **living graph**.
-
-Cars are vertices. Roads are edges. Some roads are short but dangerous, some are long but safe, some are shortcuts that open and close like garage doors during a storm. Checkpoints must be visited in order. Fuel is finite. Nitro is precious. A road that was open at the start of the lap can close by the time you arrive at it.
-
-The player doesn't just drive — they **plan**. Before a race, they open the **Track Explorer** to study the graph. They compare a short route through a high-difficulty shortcut against a longer, safer route. They decide whether to spend a nitro charge early or save it for the last lap. During the race, they react to whatever the **event heap** throws at them.
-
-Three AI opponents race with the same rules and the same data — but each one follows a **fixed, deterministic strategy**:
-
-- One always drives the main route.
-- One takes every shortcut it can find.
-- One picks the shortest-distance path every time a road changes.
-
-Because everything is deterministic, the same track with the same events produces the exact same race, every time. That's the point: we can *measure* algorithms when nothing is random.
-
-The full experience is:
-
-**Main Menu → Track Explorer → Race → Championship Dashboard → Repeat → Champion**
-
-Every step of that loop is powered by a specific algorithm from the syllabus.
+Course: Design and Analysis of Algorithms
+Deadline: 05 December 2026, 11:59 PM
+Group size: 3 members
+Repo: https://github.com/Sawaira-Fareed/Smart-Racing-Championship
 
 ---
 
-## 🎯 What We're Building
+## The Story
 
-| What | How many | Status |
-|---|---|---|
-| Playable circuits | 3 | **1 of 3** |
-| Mandatory checkpoints per circuit | 10 | ✅ Circuit 1 done |
-| Shortcuts per circuit | 2 | ✅ Circuit 1 done |
-| Racers | 1 human + 3 AI | ❌ Pending |
-| GUI screens | 5 | **2 of 5** |
-| Mandatory algorithms | 12 | **4 of 12 implemented, 0 wired into racing** |
-| Experimental studies | 5 | **0 of 5** |
-| Advanced challenges | 3 | **0 of 3** (Section 8 of PDF TBD) |
+A racing championship where the track is a living graph.
 
----
+- Cars are vertices.
+- Roads are edges.
+- Some roads are short but dangerous; some are long but safe; some are shortcuts that open and close mid-race.
+- Checkpoints must be visited in order.
+- Fuel is finite. Nitro is precious.
+- A road that was open at the start of the lap can close by the time you arrive at it.
 
-## ✅ What's Done (Starter Pack)
+Three AI opponents race with the same rules and same data, but each one follows a fixed, deterministic strategy:
 
-The team currently has a **working, runnable** app:
+| Opponent | Strategy |
+|----------|----------|
+| Apex | Follows the fixed main route |
+| Blaze | Prefers shortcuts whenever open |
+| Cinder | Picks the shortest-distance route |
 
-- ✅ **Full folder structure** (40+ files)
-- ✅ **Core data model**: `Graph`, `Vertex`, `Edge`, `Racer`, `RaceResult`, `ChampionshipEntry`, `Event`
-- ✅ **Track loader** with validation (JSON → Graph)
-- ✅ **Circuit 1** with 10 checkpoints, 2 shortcuts, a cycle, a dead end, 2 fuel stations, 2 nitro pickups, 5 pre-scheduled events
-- ✅ **Route cost model** with 4 presets (Balanced / Speed / Economy / Safety) and documented normalization
-- ✅ **4 algorithms implemented**: BFS, DFS, Dijkstra, A* (with admissible heuristic)
-- ✅ **2 screens functional**:
-  - **Main Menu**
-  - **Track Explorer** (click vertex to set start, Shift+Click to set target, TAB cycles preset, SPACE recomputes) — shows BFS path in cyan, Dijkstra path in yellow, A* path in blue, plus full counters for all four algorithms
-- ✅ **Launcher** (`run.py`) — runs cleanly with `python run.py`
+The full experience:
 
-**To try it:**
-
-```bash
-pip install -r requirements.txt
-python run.py
-```
+Main Menu -> Championship / Quick Race -> Track Select -> Racing -> (repeat for 3 circuits) -> Championship Dashboard -> Champion
 
 ---
 
-## ❌ What's Left (The Real Work)
+## What's Included
 
-Everything below is still **empty or placeholder**:
-
-### Phase A — Racing Engine (critical path)
-- `event_heap.py` — min-heap for race events (triggerTime, priority, insertionSequence)
-- `event_scheduler.py` — apply/expire events, handle overlapping effects
-- `ai_opponents.py` — 3 deterministic strategies
-- `race_engine.py` — tick loop, fuel/nitro/lap/checkpoint logic, finish/DNF
-- `racing_screen.py` — live race UI
-
-### Phase B — Resource Planning
-- `knapsack_dp.py` — 0/1 Knapsack with reconstruction
-- `refuel_dp.py` — refuelling DP `dp[j][f]`
-- `knapsack_greedy.py` — benefit/cost heuristic (compared against DP)
-- Wire recommendations into Racing Screen
-
-### Phase C — Track Generation
-- `mst.py` — Prim or Kruskal
-- `backtracking_gen.py` — constraint-based placement with pruning
-- `validators.py` — connected + checkpoint-reachable + feasible-fuel + alternative-routes validation
-- `circuit_2.json`, `circuit_3.json`
-
-### Phase D — Championship Ranking
-- `scoring.py` — points table + **single total comparator** (wins → sum of positions → best fastest lap → racer ID)
-- `merge_sort.py`, `quick_sort.py`, `heap_sort.py` — all three using the same comparator
-- `topk.py` — size-k heap
-- `dashboard.py` — standings, top-k, sort-method toggle
-
-### Phase E — Algorithm Lab
-- `algorithm_lab.py` — step through every algorithm with **the same code used in gameplay**
-
-### Phase F — Experiments, Tests, Report
-- 5 experiment scripts → 5 CSVs (`experiments/exp*.py`)
-- 5 unit test files (`tests/test_*.py`)
-- Technical report PDF
-- Submission ZIP named `24I-XXXX_24I-YYYY_24I-ZZZZ_Section.zip`
-
-### Phase G — Advanced Challenges
-- 3 challenges from **Section 8 of the PDF** — content not yet read, task assignment pending
+| Item | Count | Status |
+|------|-------|--------|
+| Playable circuits | 3 | yes |
+| Mandatory checkpoints per circuit | 10 | yes |
+| Shortcuts per circuit | 2 | yes |
+| Racers (human + AI) | 1 + 3 | yes |
+| GUI screens | 5 | yes |
+| Mandatory algorithms | 12 | yes |
+| Experimental studies | 5 | yes |
+| Advanced challenges | 3 | yes |
+| Unit tests | 50 | yes (all passing) |
 
 ---
 
-## 👥 Team Division
+## The 12 Mandatory Algorithms
 
-| # | Area | Owner | Depends on | Files owned | Status |
-|---|---|---|---|---|---|
-| 1 | Core data model, route cost, track loader | **Member A** | — | `src/core/*`, `src/game/route_cost.py` | ✅ Done |
-| 2 | BFS, DFS, Dijkstra, A* | **Member A** | #1 | `src/algorithms/{bfs,dfs,dijkstra,astar}.py` | ✅ Done |
-| 3 | Main Menu + Track Explorer | **Member A** | #2 | `src/ui/{main_menu,track_explorer}.py` | ✅ Done |
-| 4 | Scoring + comparator | **Member A** | #1 | `src/game/scoring.py` | ❌ Not started |
-| 5 | Merge Sort, Quick Sort, Heap Sort, Top-k | **Member A** | #4 | `src/algorithms/{merge_sort,quick_sort,heap_sort,topk}.py` | ❌ Not started |
-| 6 | Championship Dashboard | **Member A** | #4, #5 | `src/ui/dashboard.py` | ❌ Not started |
-| 7 | Event heap (priority queue) | **Member B** | #1 | `src/algorithms/event_heap.py` | ❌ Not started |
-| 8 | Event scheduler (overlapping effects) | **Member B** | #7 | `src/game/event_scheduler.py` | ❌ Not started |
-| 9 | Race engine (fuel, nitro, laps, DNF) | **Member B** | #1, #2, #7, #8 | `src/game/race_engine.py` | ❌ Not started |
-| 10 | 3 deterministic AI opponents | **Member B** | #2, #9 | `src/game/ai_opponents.py` | ❌ Not started |
-| 11 | Racing Screen (live race UI) | **Member B** | #9, #10 | `src/ui/racing_screen.py` | ❌ Not started |
-| 12 | Algorithm Lab | **Member B** | #2, #7, #5 | `src/ui/algorithm_lab.py` | ❌ Not started |
-| 13 | DP — Knapsack + Refuelling | **Member C** | #1 | `src/algorithms/{knapsack_dp,refuel_dp}.py` | ❌ Not started |
-| 14 | Greedy pickup selection | **Member C** | #13 | `src/algorithms/knapsack_greedy.py` | ❌ Not started |
-| 15 | MST (Prim or Kruskal) | **Member C** | #1 | `src/algorithms/mst.py` | ❌ Not started |
-| 16 | Backtracking track generator | **Member C** | #15 | `src/algorithms/backtracking_gen.py` | ❌ Not started |
-| 17 | Track validator | **Member C** | #16 | `src/utils/validators.py` | ❌ Not started |
-| 18 | Circuits 2 and 3 | **Member C** | #16, #17 | `assets/tracks/circuit_{2,3}.json` | ❌ Not started |
-| 19 | Experiments (5 scripts) | **All three** — split per own area | — | `experiments/exp*.py` | ❌ Not started |
-| 20 | Unit tests | **All three** — split per own area | — | `tests/test_*.py` | ❌ Not started |
-| 21 | Technical report | **All three** — split sections | — | `report/technical_report.pdf` | ❌ Not started |
-| 22 | Advanced Challenges 1–3 | **TBD** | Section 8 of PDF | — | ❌ Not started |
+| # | Algorithm | Where Used | File |
+|---|-----------|-----------|------|
+| 1 | BFS | Reachability, min-edge path | src/algorithms/bfs.py |
+| 2 | DFS | Traversal, cycles, components, dead ends | src/algorithms/dfs.py |
+| 3 | Dijkstra | Optimal route by weighted cost | src/algorithms/dijkstra.py |
+| 4 | A* | Heuristic-guided optimal route | src/algorithms/astar.py |
+| 5 | DP (0/1 Knapsack + Refuel) | Pickup selection, fuel planning | src/algorithms/knapsack_dp.py, refuel_dp.py |
+| 6 | Greedy | Pickup heuristic (compared vs DP) | src/algorithms/knapsack_greedy.py |
+| 7 | Backtracking | Track generation | src/algorithms/backtracking_gen.py |
+| 8 | Prim MST | Track generation backbone | src/algorithms/mst.py |
+| 9 | Heap / Priority Queue | Event scheduling, top-k | src/algorithms/event_heap.py, topk.py |
+| 10 | Merge Sort | Primary championship ranking | src/algorithms/merge_sort.py |
+| 11 | Quick Sort | Alternative ranking | src/algorithms/quick_sort.py |
+| 12 | Heap Sort | Third ranking | src/algorithms/heap_sort.py |
 
-### Workload summary
-
-| Member | Tasks | Algorithms owned |
-|---|---|---|
-| **A** | 6 | BFS, DFS, Dijkstra, A*, Merge Sort, Quick Sort, Heap Sort, Top-k (8 algos) |
-| **B** | 6 | Event heap + all game-logic integration (heaviest single file: `race_engine.py`) |
-| **C** | 6 | DP (2 variants), Greedy, MST, Backtracking (5 algos) |
-
-Roughly even. Member B owns the **critical path** (`race_engine.py`), so their work must not be blocked by anyone else's.
+Integration guarantee: every algorithm is called from gameplay (Route Planner, Racing Engine, Dashboard) AND from the Algorithm Lab, using the same function with trace=True vs trace=False. No duplication.
 
 ---
 
-## 🚀 Milestones
+## Setup
 
-| Milestone | Owner | Done when |
-|---|---|---|
-| **M0** — Starter pack handed off | A | App runs, 2 screens work, 4 algorithms done ✅ |
-| **M1** — Racing screen playable | B | Human car moves, fuel drains, one lap completable on circuit 1 |
-| **M2** — AI opponents race + events fire | B | 3 AI cars finish; 5 events fire in deterministic order |
-| **M3** — DP + Greedy recommendations shown | C | Race screen highlights recommended pickups + refuel stops |
-| **M4** — Circuits 2 and 3 valid + playable | C | Validator passes both; 3 AI opponents finish on each |
-| **M5** — Championship flow end-to-end | A | 3 races, points awarded, dashboard shows standings, all 3 sorts agree |
-| **M6** — Algorithm Lab functional | B | Every algorithm can be stepped through on current track data |
-| **M7** — Experiments + CSVs | All | 5 scripts → 5 CSVs with ≥5 runs each |
-| **M8** — Tests green | All | `pytest` passes all mandatory test cases |
-| **M9** — Report + README + ZIP | All | Submission ZIP named `24I-XXXX_24I-YYYY_24I-ZZZZ_Section.zip` uploaded |
+Requirements:
+- Python 3.10+ (tested on 3.13.15)
+- Pygame 2.5+ (tested on 2.6.1)
 
-**Critical path:** M1 → M2 → M5 → M7 → M8 → M9
+Install:
 
----
-
-## 📂 Project Layout
-
-```
-src/
-  core/         Graph, Vertex, Edge, Racer, Event, track_loader
-  algorithms/   12 mandatory algorithms
-  game/         Race engine, AI, scoring, event scheduler, route cost
-  ui/           5 GUI screens
-  utils/        Constants, drawing helpers, validators
-assets/
-  tracks/       Circuit JSON files
-  sprites/      (reserved for Kenney Racing Pack if adopted)
-experiments/    5 experiment scripts + raw results (CSV)
-tests/          Unit tests
-report/         Technical report
-run.py          Entry point
-```
-
----
-
-## 🎮 Controls (Current)
-
-| Screen | Input | Action |
-|---|---|---|
-| Main Menu | Mouse | Select mode |
-| Main Menu | ESC | Quit |
-| Track Explorer | Click vertex | Set start |
-| Track Explorer | Shift + Click | Set target |
-| Track Explorer | TAB | Cycle preset (Balanced / Speed / Economy / Safety) |
-| Track Explorer | SPACE | Recompute all algorithms |
-| Track Explorer | ESC | Back to Main Menu |
-
----
-
-## 🖼️ Graphics Plan
-
-Currently the game uses **procedural shapes** (`pygame.draw.circle` / `.line`) — fast, deterministic, zero dependencies. The PDF explicitly says graphics are not the focus.
-
-We downloaded **Kenney's Racing Pack (2D)** as an optional polish. **It is not wired in yet.** During Week 8 (after the racing engine works), the team will decide whether to:
-
-- **Stay all-shapes** (fastest, no integration work) — marks unaffected
-- **Adopt Kenney sprites** for cars and road tiles — ~1 day of work
-
-**Decision deferred.** No blocking on graphics.
-
----
-
-## 🛠️ Setup & Run
-
-```bash
-# Install dependencies
 pip install -r requirements.txt
 
-# Run the app
+If requirements.txt is empty or missing pygame:
+
+pip install pygame
+
+Run (from the project root):
+
 python run.py
-```
 
-No assets required. Runs on Windows, macOS, Linux with Python 3.10+.
-
----
-
-## 📋 Team Rules
-
-1. **Every member reads every merged PR** — the viva asks any member about any algorithm.
-2. **No commits to `main`** — use feature branches (`feature/race-engine`, `feature/dp-greedy`, `feature/sorting-dashboard`).
-3. **Freeze game-rule constants** (in `src/utils/constants.py`) after M3. Freeze circuits after M4. Freeze comparator after M5. Experiments become invalid if these change afterward.
-4. **All algorithms are pure functions** — Algorithm Lab and gameplay must call the *same* code. No duplication.
-5. **Same comparator everywhere** — all 3 sorts and top-k import `championship_comparator` from `scoring.py`.
-6. **Daily standup** in group chat: what you finished, what's blocked, what's next.
+No asset files required. Graphics are drawn procedurally with pygame.draw.
 
 ---
 
-## 📜 License & Credits
+## Controls
 
-- Framework: [Pygame](https://www.pygame.org) (LGPL)
-- Optional assets: [Kenney.nl Racing Pack (2D)](https://kenney.nl/assets/racing-pack) (CC0 — no attribution required, credited as good practice)
-- All code written by the three group members.
-- No code copied from other groups.
+Main Menu
+  Mouse      Select mode
+  ESC        Quit
+
+Track Select
+  UP / DOWN  Choose circuit
+  ENTER      Start
+  ESC        Back to Main Menu
+
+Track Explorer
+  Click vertex        Set start
+  Shift + Click       Set target
+  TAB                 Cycle preset (Balanced / Speed / Economy / Safety)
+  SPACE               Recompute all algorithms
+  ESC                 Back to Main Menu
+
+Racing
+  N           Fire nitro (human)
+  [ / ]       Decrease / increase sim speed (0.5x .. 8x)
+  P           Pause
+  R           Restart race
+  ESC         Abandon, back to Main Menu
+
+Algorithm Lab
+  TAB         Next algorithm
+  SPACE       Step forward
+  BACKSPACE   Step back
+  ESC         Back to Main Menu
+
+Dashboard
+  TAB         Cycle sort method (Merge / Quick / Heap)
+  + / -       Adjust top-k
+  ESC         Back to Main Menu
 
 ---
 
-## 👤 Group Members
+## Project Layout
 
-| Registration | Name | Primary Role |
-|---|---|---|
-| 24I-XXXX | Member A | Core model, routing algorithms, sorting, dashboard |
-| 24I-YYYY | Member B | Race engine, events, AI, racing screen, algorithm lab |
-| 24I-ZZZZ | Member C | DP, greedy, MST, backtracking, circuits, validator |
+smart-racing-championship/
+  run.py                       Entry point
+  requirements.txt
+  README.md, Context.md, EXECUTION.md, ASSETS.md
+  assets/
+    tracks/
+      circuit_1.json           Hand-authored, 10 CPs, 2 shortcuts
+      circuit_2.json           Hand-authored
+      circuit_3.json           Hand-authored
+  src/
+    core/
+      graph.py                 Vertex, Edge, Graph (adjacency list)
+      racer.py                 Racer, RaceResult, ChampionshipEntry
+      event.py                 Event, EventType, ActiveEffect
+      track_loader.py          JSON -> Graph
+    algorithms/
+      bfs.py, dfs.py
+      dijkstra.py, astar.py
+      knapsack_dp.py, refuel_dp.py, knapsack_greedy.py
+      mst.py, backtracking_gen.py
+      event_heap.py, topk.py
+      merge_sort.py, quick_sort.py, heap_sort.py
+    game/
+      route_cost.py            Weighted cost + normalization
+      event_scheduler.py       Applies events to graph
+      race_engine.py           Tick loop, fuel/nitro/lap/DNF
+      ai_opponents.py          3 deterministic AI
+      scoring.py               Points + shared comparator
+    ui/
+      main_menu.py
+      track_explorer.py
+      racing_screen.py
+      algorithm_lab.py
+      dashboard.py
+    utils/
+      constants.py             All game rules, frozen before testing
+      drawing.py               Pygame primitives
+      validators.py            Track validation
+  experiments/
+    common.py                  Timing / CSV / generators
+    exp1_bfs_dfs.py
+    exp2_dijkstra_astar.py
+    exp3_dp_greedy.py
+    exp4_events_mst.py
+    exp5_sorting.py
+    challenge1_track_generation.py
+    challenge2_multi_objective.py
+    challenge3_live_topk.py
+    results/                   5 experiment CSVs + 3 challenge reports
+  tests/
+    test_graph.py
+    test_bfs_dfs.py
+    test_dijkstra_astar.py
+    test_dp_greedy.py
+    test_sorting.py
+  tools/
+    generate_circuits.py       Backtracking + MST generator (optional)
+    check_circuits.py          Validates all circuit JSONs
+
+---
+
+## Running the Experiments
+
+Each script writes a CSV to experiments/results/.
+
+python experiments\exp1_bfs_dfs.py
+python experiments\exp2_dijkstra_astar.py
+python experiments\exp3_dp_greedy.py
+python experiments\exp4_events_mst.py
+python experiments\exp5_sorting.py
+
+Methodology (matches spec Section 7):
+- Warm-up runs before timing
+- 5 timed runs per configuration
+- Mean, median, stddev reported
+- Runtime excludes rendering, I/O
+- Correctness checked separately from timing
+
+Known documented limitation: exp4 backtracking success rate is 0/10 —
+the generator's topologies fail the strict alternative-route validator.
+Hand-authored circuits 1-3 are used instead. The generator is
+implemented and exercised; it is simply not the production path.
+
+---
+
+## Running the Tests
+
+python tests\test_graph.py
+python tests\test_bfs_dfs.py
+python tests\test_dijkstra_astar.py
+python tests\test_dp_greedy.py
+python tests\test_sorting.py
+
+Or, if pytest is installed:
+
+pytest tests\ -v
+
+Expected: all 50 tests pass.
+
+---
+
+## Validating Circuits
+
+python tools\check_circuits.py
+
+Expected:
+
+circuit_1.json: OK  V=19  E=30  checkpoints=10  shortcuts=2
+circuit_2.json: OK  V=19  E=28  checkpoints=10  shortcuts=2
+circuit_3.json: OK  V=21  E=30  checkpoints=10  shortcuts=2
+
+Checks: connectivity, ordered checkpoint reachability, alternative
+routes, at least one feasible fuel plan, at least one cycle, at least
+one dead end, at least 2 shortcuts per circuit.
+
+---
+
+## Advanced Challenges (Section 8)
+
+### Challenge 1 — Automatic track generation
+
+Implemented in src/algorithms/backtracking_gen.py + mst.py + validators.py.
+Pipeline: random vertex placement -> Prim MST backbone -> extra edges ->
+backtracking placement of checkpoints/services/obstacles -> validation.
+Rejected candidates are documented in experiments/results/challenge1/.
+
+Known limitation: generator yield on strict validation is low (0/N in
+200 seeds). Hand-authored circuits 1-3 shipped instead. Generator is
+correct (rejects invalid candidates with reasons) but not the production
+path — documented honestly in the report.
+
+### Challenge 2 — Multi-objective route planning
+
+Demonstrated in experiments/challenge2_multi_objective.py:
+- Found 4 divergent vertex pairs on circuit 1 where presets select
+  different routes (e.g. 0->6: Balanced/Economy/Safety pick
+  0->10->9->13->7->6, Speed picks 0->1->2->12->17->6).
+- Weight sweeps on a synthetic graph show three independent route
+  switches: raising w_t switches to the fast-but-thirsty route,
+  raising w_f switches to the efficient-but-slow route, raising w_r
+  switches to the easy-but-long route.
+- Report discusses three limitations of scalarization:
+  incommensurability, loss of Pareto frontier, encoded prior knowledge.
+
+### Challenge 3 — Efficient live championship analytics
+
+Demonstrated in experiments/challenge3_live_topk.py:
+- Size-k heap top-k is 7-11x faster than full sort + slice for k=5..50
+  and n up to 20,000.
+- top_k result equals first k entries of full sort under the same
+  comparator for all tested (n, k) pairs.
+- Report explains how k relative to n affects cost:
+  k << n -> large speedup; k == n -> no speedup; intermediate k still
+  wins because log k < log n.
+
+---
+
+## Frozen Constants
+
+All game-rule constants live in src/utils/constants.py and were frozen
+before experiments (per spec):
+
+| Parameter | Value |
+|-----------|-------|
+| Max fuel | 100 |
+| Max nitro | 3 charges |
+| Fuel station max purchase | 40 per stop |
+| Nitro effect | 1.5x speed for 4 s, 2x fuel |
+| Reference distance | 200 |
+| Reference time | 5.0 s |
+| Reference fuel | 15 units |
+| Laps per race | 2 |
+| Race time limit | 600 s |
+
+Cost presets (Balanced / Speed / Economy / Safety) are in the same file
+and are non-negative, each summing to 1.0.
+
+---
+
+## Team Split
+
+Member A (24I-XXXX) — Core, routing, sorting
+  Owns: core/*, bfs.py, dfs.py, dijkstra.py, astar.py, merge_sort.py,
+        quick_sort.py, heap_sort.py, topk.py, scoring.py, dashboard.py
+
+Member B (24I-YYYY) — Racing engine, events, AI
+  Owns: event_heap.py, event_scheduler.py, race_engine.py, ai_opponents.py,
+        racing_screen.py, algorithm_lab.py
+
+Member C (24I-ZZZZ) — DP, Greedy, MST, tracks
+  Owns: knapsack_dp.py, refuel_dp.py, knapsack_greedy.py, mst.py,
+        backtracking_gen.py, validators.py, circuits 1-3
+
+Every member has read the full codebase and is prepared to answer viva
+questions on any algorithm.
+
+---
+
+## Submission Checklist
+
+- [ ] ZIP named 24I-XXXX_24I-YYYY_24I-ZZZZ_Section.zip
+- [ ] Includes game, source code, assets, README
+- [ ] Includes technical report PDF
+- [ ] Includes experiments + CSVs
+- [ ] python run.py works on a clean machine
+- [ ] All 5 experiments produce CSVs
+- [ ] All 50 tests pass
+- [ ] All 3 circuits validate
+- [ ] No code copied from other groups
+- [ ] Third-party credits (Pygame, Kenney Racing Pack if used)
+
+---
+
+## Viva Preparation Pointers
+
+Be ready to answer:
+
+Modeling:
+- Why adjacency list over matrix? (O(V+E) vs O(V^2) for sparse graphs)
+- Show normalization: reference values, weights, rationale
+- Show a circuit where Speed vs Economy presets pick different routes
+  (see challenge2 output — 4 divergent pairs on circuit 1)
+
+Algorithms:
+- Why is Dijkstra optimal only for non-negative costs?
+- Is your A* heuristic admissible? Prove it, or explain h=0 fallback
+- Show your DP recurrence; reconstruct a solution
+- Give a greedy-suboptimal example (spec_ABC, team_2)
+- How does your event heap break ties? Show simultaneous events
+- Why lazy deletion for cancellation? Memory trade-off?
+- Show your total comparator and prove 3 sorts agree
+
+Experiments:
+- Why 5+ runs after warm-up?
+- Show your raw CSV data
+- Why did A* expand more (or fewer) vertices than Dijkstra in test X?
+- Verify DP against exhaustive on this small case
+
+Integration:
+- Open Algorithm Lab and Racing Screen; prove they call the same function
+- Block an edge mid-race; show route recalculation without restart
+- Show a racer with insufficient fuel hitting the DNF rule
+
+---
+
+## License & Credits
+
+- Framework: Pygame (LGPL)
+- Optional assets: Kenney Racing Pack (CC0) — not wired in, see ASSETS.md
+- All code written by the three group members
+- No code copied from other groups
+
+---
+
+## Contact
+
+Group members (registration numbers to be filled before submission):
+- 24I-XXXX — Member A — core, routing, sorting
+- 24I-YYYY — Member B — engine, events, AI
+- 24I-ZZZZ — Member C — DP, greedy, MST, tracks
