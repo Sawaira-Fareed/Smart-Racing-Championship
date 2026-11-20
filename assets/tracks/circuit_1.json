@@ -1,0 +1,72 @@
+{
+  "name": "Circuit 1 — Starter Loop",
+  "laps": 2,
+  "start_vertex": 0,
+  "finish_vertex": 0,
+  "mandatory_checkpoints": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "vertices": [
+    {"id": 0,  "x": 200, "y": 400, "type": "start",        "checkpoint_order": null, "active": true},
+    {"id": 1,  "x": 350, "y": 300, "type": "checkpoint",   "checkpoint_order": 1,    "active": true},
+    {"id": 2,  "x": 500, "y": 200, "type": "checkpoint",   "checkpoint_order": 2,    "active": true},
+    {"id": 3,  "x": 700, "y": 180, "type": "checkpoint",   "checkpoint_order": 3,    "active": true},
+    {"id": 4,  "x": 900, "y": 220, "type": "checkpoint",   "checkpoint_order": 4,    "active": true},
+    {"id": 5,  "x": 1050, "y": 350, "type": "checkpoint",  "checkpoint_order": 5,    "active": true},
+    {"id": 6,  "x": 1080, "y": 550, "type": "checkpoint",  "checkpoint_order": 6,    "active": true},
+    {"id": 7,  "x": 900, "y": 680, "type": "checkpoint",   "checkpoint_order": 7,    "active": true},
+    {"id": 8,  "x": 700, "y": 700, "type": "checkpoint",   "checkpoint_order": 8,    "active": true},
+    {"id": 9,  "x": 480, "y": 640, "type": "checkpoint",   "checkpoint_order": 9,    "active": true},
+    {"id": 10, "x": 300, "y": 520, "type": "checkpoint",   "checkpoint_order": 10,   "active": true},
+
+    {"id": 11, "x": 450, "y": 400, "type": "intersection", "checkpoint_order": null, "active": true},
+    {"id": 12, "x": 750, "y": 400, "type": "intersection", "checkpoint_order": null, "active": true},
+    {"id": 13, "x": 600, "y": 550, "type": "intersection", "checkpoint_order": null, "active": true},
+
+    {"id": 14, "x": 900, "y": 400, "type": "fuel_station", "checkpoint_order": null, "active": true},
+    {"id": 15, "x": 500, "y": 500, "type": "fuel_station", "checkpoint_order": null, "active": true},
+    {"id": 16, "x": 750, "y": 250, "type": "nitro_pickup", "checkpoint_order": null, "active": true},
+    {"id": 17, "x": 850, "y": 580, "type": "nitro_pickup", "checkpoint_order": null, "active": true},
+    {"id": 18, "x": 1100, "y": 200, "type": "dead_end",    "checkpoint_order": null, "active": true}
+  ],
+  "edges": [
+    {"id": 0,  "from": 0,  "to": 1,  "distance": 180, "base_time": 3.5, "fuel_cost": 7,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 1,  "from": 1,  "to": 2,  "distance": 190, "base_time": 3.8, "fuel_cost": 8,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 2,  "from": 2,  "to": 3,  "distance": 200, "base_time": 4.0, "fuel_cost": 8,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 3,  "from": 3,  "to": 4,  "distance": 200, "base_time": 4.0, "fuel_cost": 8,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 4,  "from": 4,  "to": 5,  "distance": 200, "base_time": 4.2, "fuel_cost": 9,  "difficulty": 3, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 5,  "from": 5,  "to": 6,  "distance": 210, "base_time": 4.5, "fuel_cost": 9,  "difficulty": 3, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 6,  "from": 6,  "to": 7,  "distance": 220, "base_time": 4.8, "fuel_cost": 10, "difficulty": 3, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 7,  "from": 7,  "to": 8,  "distance": 200, "base_time": 4.0, "fuel_cost": 8,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 8,  "from": 8,  "to": 9,  "distance": 230, "base_time": 5.0, "fuel_cost": 10, "difficulty": 3, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 9,  "from": 9,  "to": 10, "distance": 210, "base_time": 4.4, "fuel_cost": 9,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 10, "from": 10, "to": 0,  "distance": 190, "base_time": 4.0, "fuel_cost": 8,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+
+    {"id": 11, "from": 1,  "to": 11, "distance": 140, "base_time": 2.8, "fuel_cost": 6,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 12, "from": 11, "to": 2,  "distance": 130, "base_time": 2.6, "fuel_cost": 5,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 13, "from": 3,  "to": 16, "distance": 90,  "base_time": 1.8, "fuel_cost": 4,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 14, "from": 16, "to": 12, "distance": 170, "base_time": 3.4, "fuel_cost": 7,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 15, "from": 12, "to": 4,  "distance": 200, "base_time": 4.0, "fuel_cost": 8,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 16, "from": 4,  "to": 14, "distance": 170, "base_time": 3.4, "fuel_cost": 7,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 17, "from": 14, "to": 5,  "distance": 160, "base_time": 3.2, "fuel_cost": 6,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 18, "from": 5,  "to": 6,  "distance": 210, "base_time": 4.5, "fuel_cost": 9,  "difficulty": 3, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 19, "from": 6,  "to": 17, "distance": 130, "base_time": 2.8, "fuel_cost": 6,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 20, "from": 17, "to": 12, "distance": 180, "base_time": 3.6, "fuel_cost": 7,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 21, "from": 12, "to": 7,  "distance": 250, "base_time": 5.0, "fuel_cost": 11, "difficulty": 3, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 22, "from": 7,  "to": 13, "distance": 130, "base_time": 2.8, "fuel_cost": 6,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 23, "from": 13, "to": 9,  "distance": 160, "base_time": 3.2, "fuel_cost": 7,  "difficulty": 2, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 24, "from": 9,  "to": 15, "distance": 150, "base_time": 3.0, "fuel_cost": 6,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 25, "from": 15, "to": 10, "distance": 160, "base_time": 3.2, "fuel_cost": 6,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+    {"id": 26, "from": 10, "to": 11, "distance": 140, "base_time": 2.8, "fuel_cost": 5,  "difficulty": 1, "status": "open", "is_shortcut": false, "directed": false},
+
+    {"id": 27, "from": 4,  "to": 18, "distance": 220, "base_time": 4.4, "fuel_cost": 10, "difficulty": 4, "status": "open", "is_shortcut": false, "directed": false},
+
+    {"id": 28, "from": 2,  "to": 12, "distance": 320, "base_time": 4.5, "fuel_cost": 13, "difficulty": 5, "status": "open", "is_shortcut": true,  "directed": false},
+    {"id": 29, "from": 8,  "to": 13, "distance": 150, "base_time": 2.6, "fuel_cost": 6,  "difficulty": 3, "status": "open", "is_shortcut": true,  "directed": false}
+  ],
+  "events": [
+    {"event_id": 1, "type": "oil_spill",        "trigger_time": 15.0, "target_id": 3,  "duration": 20.0, "difficulty_delta": 2.0, "speed_multiplier": 0.7},
+    {"event_id": 2, "type": "road_blockage",    "trigger_time": 25.0, "target_id": 22, "duration": 0.0},
+    {"event_id": 3, "type": "speed_restriction","trigger_time": 30.0, "target_id": 9,  "duration": 15.0, "speed_multiplier": 0.6},
+    {"event_id": 4, "type": "shortcut_toggle",  "trigger_time": 40.0, "target_id": 28, "duration": 30.0},
+    {"event_id": 5, "type": "nitro_booster",    "trigger_time": 10.0, "target_id": 17, "duration": 25.0}
+  ]
+}
