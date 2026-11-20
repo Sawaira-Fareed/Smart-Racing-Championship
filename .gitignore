@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Pygame / OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Project artifacts (regenerate before submission if needed)
+experiments/results/*.png
+report/*.pdf
+
+# Do NOT commit the 3D asset kit (60 MB, not used)
+kenney_racing-kit/
