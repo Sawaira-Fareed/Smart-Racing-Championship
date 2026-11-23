@@ -6,15 +6,15 @@ Part A: top-k (size-k heap) vs full sort + slice
 ----------------------------------------------------------------------
 Timing: 5 runs after 2 warm-up
 
-  n=  1000  k=  5  top-k=  1.090ms  heapify=  1.768ms  fullsort=  12.493ms  speedup=11.46x
-  n=  1000  k= 10  top-k=  5.908ms  heapify=  1.778ms  fullsort=   6.032ms  speedup= 1.02x
-  n=  1000  k= 50  top-k=  3.121ms  heapify=  2.118ms  fullsort=   6.094ms  speedup= 1.95x
-  n=  5000  k=  5  top-k=  4.938ms  heapify= 12.803ms  fullsort=  52.801ms  speedup=10.69x
-  n=  5000  k= 10  top-k=  5.192ms  heapify=  8.464ms  fullsort=  37.240ms  speedup= 7.17x
-  n=  5000  k= 50  top-k=  5.756ms  heapify=  9.034ms  fullsort=  36.322ms  speedup= 6.31x
-  n= 20000  k=  5  top-k= 13.181ms  heapify= 33.159ms  fullsort= 151.519ms  speedup=11.50x
-  n= 20000  k= 10  top-k= 10.397ms  heapify= 23.212ms  fullsort= 107.755ms  speedup=10.36x
-  n= 20000  k= 50  top-k= 10.715ms  heapify= 18.232ms  fullsort=  75.628ms  speedup= 7.06x
+  n=  1000  k=  5  top-k=  1.889ms  heapify=  2.578ms  fullsort=   6.300ms  speedup= 3.34x
+  n=  1000  k= 10  top-k=  0.874ms  heapify=  2.260ms  fullsort=   4.651ms  speedup= 5.32x
+  n=  1000  k= 50  top-k=  1.677ms  heapify=  2.097ms  fullsort=   7.670ms  speedup= 4.57x
+  n=  5000  k=  5  top-k=  9.808ms  heapify= 13.485ms  fullsort=  35.577ms  speedup= 3.63x
+  n=  5000  k= 10  top-k=  4.147ms  heapify= 17.730ms  fullsort=  54.843ms  speedup=13.23x
+  n=  5000  k= 50  top-k=  8.573ms  heapify= 15.233ms  fullsort=  25.689ms  speedup= 3.00x
+  n= 20000  k=  5  top-k= 38.354ms  heapify= 34.061ms  fullsort= 197.247ms  speedup= 5.14x
+  n= 20000  k= 10  top-k= 26.997ms  heapify= 44.419ms  fullsort= 220.832ms  speedup= 8.18x
+  n= 20000  k= 50  top-k= 32.323ms  heapify= 46.354ms  fullsort= 225.185ms  speedup= 6.97x
 
 Part B: correctness
 ----------------------------------------------------------------------
@@ -46,4 +46,4 @@ Choosing the right method:
   - Full standings table: full merge sort (stable, deterministic)
   - Live updates as racers finish: incremental heap, push-on-finish
 
-CSV written: D:\Semester 5\Design & Algo\Project\smart-racing-championship\experiments\results\challenge3_live_topk.csv
+CSV written: d:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge3_live_topk.csv

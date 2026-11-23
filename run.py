@@ -35,6 +35,7 @@ from src.core.racer import ChampionshipEntry
 from src.core.track_loader import load_track, list_tracks
 from src.game.scoring import apply_race_results
 from src.ui.algorithm_lab import AlgorithmLab
+from src.ui.circuit_select import CircuitSelect
 from src.ui.dashboard import Dashboard
 from src.ui.main_menu import MainMenu
 from src.ui.racing_screen import RacingScreen
@@ -116,6 +117,8 @@ class App:
 
         self.screens: dict[str, object] = {}
         self._build_main_menu()
+        self.current_circuit_idx: int = 0
+        self._pending_circuit_idx: int = 0
         self._last_circuit_idx_for_championship: int = -1
         self._last_circuit_idx_for_quick: int = -1
 
@@ -143,27 +146,36 @@ class App:
     def _open_track_explorer(self, circuit_idx: int) -> None:
         path = self.track_paths[circuit_idx]
         graph, config = load_track(path)
-        self.screens["track_explorer"] = TrackExplorer(
-            self.screen, graph, config)
-        self.current_screen_name = "track_explorer"
-        # remember which circuit was opened (for "start race" from explorer)
+        self.current_circuit_idx = circuit_idx
         self._pending_circuit_idx = circuit_idx
+        self.screens["track_explorer"] = TrackExplorer(
+            self.screen, graph, config, circuit_idx=circuit_idx,
+            total_circuits=len(self.track_paths),
+            on_action=self._handle_action)
+        self.current_screen_name = "track_explorer"
 
-    def _open_racing(self, circuit_idx: int) -> None:
+    def _open_racing(self, circuit_idx: int,
+                     start_id: int | None = None,
+                     target_id: int | None = None,
+                     preset: str | None = None) -> None:
         path = self.track_paths[circuit_idx]
         graph, config = load_track(path)
         # fresh graph per race so events don't leak between sessions
         self.screens["racing"] = RacingScreen(
-            self.screen, graph, config)
+            self.screen, graph, config,
+            preset=preset or "balanced",
+            start_id=start_id,
+            target_id=target_id)
         self.current_screen_name = "racing"
         self._pending_circuit_idx = circuit_idx
 
     def _open_track_select(self, mode: str) -> None:
         self.mode = mode
-        title = "Championship — Select Circuit" if mode == "championship" \
-                else "Quick Race — Select Circuit"
-        self.screens["track_select"] = TrackSelect(
-            self.screen, self.track_paths, title)
+        start_idx = self.championship_circuit_idx if mode == "championship" else 0
+        self.screens["track_select"] = CircuitSelect(
+            self.screen, self.track_paths, mode,
+            on_action=self._handle_action,
+            current_idx=start_idx)
         self.current_screen_name = "track_select"
 
     def _open_dashboard(self) -> None:
@@ -240,7 +252,13 @@ class App:
         pygame.quit()
 
     # ------------------------------------------------------------------
-    def _handle_action(self, action: str) -> None:
+    def _handle_action(self, action) -> None:
+        if isinstance(action, tuple) and action and action[0] == "start_race":
+            _, start_id, target_id, preset = action
+            circuit_idx = getattr(self, "current_circuit_idx", self._pending_circuit_idx)
+            self._open_racing(circuit_idx, start_id=start_id, target_id=target_id, preset=preset)
+            return
+
         if action == "quit":
             self.running = False
             return
@@ -248,12 +266,21 @@ class App:
             return
 
         # action from TrackSelect: "select:<idx>"
-        if action.startswith("select:"):
+        if isinstance(action, str) and action.startswith("select:"):
             idx = int(action.split(":", 1)[1])
-            if self.mode == "championship":
-                self._open_racing(idx)
+            self._open_track_explorer(idx)
+            return
+
+        if action == "back":
+            if self.current_screen_name == "track_explorer":
+                self._open_track_select(self.mode)
             else:
-                self._open_racing(idx)
+                self._goto("main_menu")
+            return
+
+        if action == "start_race":
+            circuit_idx = getattr(self, "current_circuit_idx", self._pending_circuit_idx)
+            self._open_racing(circuit_idx)
             return
 
         if action in ("championship", "quick_race"):
