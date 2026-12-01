@@ -19,7 +19,7 @@ import pygame
 
 from src.algorithms.astar import astar
 from src.algorithms.bfs import bfs
-from src.algorithms.dfs import dfs, find_dead_ends, all_components
+from src.algorithms.dfs import dfs, find_dead_ends, all_components, find_alternative_paths
 from src.algorithms.dijkstra import dijkstra
 from src.core.graph import Graph, VertexType
 from src.ui.theme import (
@@ -178,6 +178,7 @@ class TrackExplorer:
         self.dfs_result = None
         self.dij_result = None
         self.astar_result = None
+        self.alt_result = None
         self.dead_ends: list[int] = []
         self.comp_count: int = 1
         self.status_msg: str = "Click a vertex to set start. Shift+Click to set target."
@@ -217,17 +218,17 @@ class TrackExplorer:
             radius=18, font_type="subhead"
         )
 
-        # Info Panel Preset selector pills (2x2 grid, ~136x36 each)
-        # Info panel x=930, y=76, w=330. Inside padding x=948 / 1104
+        # Info Panel Preset selector pills (2x2 grid, compact)
+        # Info panel x=930, y=76, w=330.
         self.preset_buttons: list[NeuButton] = [
-            NeuButton(pygame.Rect(948, 126, 136, 36), "Balanced", "preset:0",
-                      base_color=BG_BASE, text_color=TEXT_DARK, radius=12, font_type="small_b"),
-            NeuButton(pygame.Rect(1106, 126, 136, 36), "Speed", "preset:1",
-                      base_color=BG_BASE, text_color=TEXT_DARK, radius=12, font_type="small_b"),
-            NeuButton(pygame.Rect(948, 170, 136, 36), "Economy", "preset:2",
-                      base_color=BG_BASE, text_color=TEXT_DARK, radius=12, font_type="small_b"),
-            NeuButton(pygame.Rect(1106, 170, 136, 36), "Safety", "preset:3",
-                      base_color=BG_BASE, text_color=TEXT_DARK, radius=12, font_type="small_b"),
+            NeuButton(pygame.Rect(946, 114, 140, 28), "Balanced", "preset:0",
+                      base_color=BG_BASE, text_color=TEXT_DARK, radius=10, font_type="small_b"),
+            NeuButton(pygame.Rect(1102, 114, 140, 28), "Speed", "preset:1",
+                      base_color=BG_BASE, text_color=TEXT_DARK, radius=10, font_type="small_b"),
+            NeuButton(pygame.Rect(946, 148, 140, 28), "Economy", "preset:2",
+                      base_color=BG_BASE, text_color=TEXT_DARK, radius=10, font_type="small_b"),
+            NeuButton(pygame.Rect(1102, 148, 140, 28), "Safety", "preset:3",
+                      base_color=BG_BASE, text_color=TEXT_DARK, radius=10, font_type="small_b"),
         ]
 
     # ------------------------------------------------------------------
@@ -248,7 +249,7 @@ class TrackExplorer:
         return None
 
     def run_all(self) -> None:
-        """Run BFS, DFS, Dijkstra, A*, dead ends and connected components."""
+        """Run BFS, DFS, Dijkstra, A*, alternative paths, dead ends & components."""
         g = self.graph
         self.bfs_result   = bfs(g, self.start_id, self.target_id, trace=True)
         self.dfs_result   = dfs(g, self.start_id, trace=True)
@@ -256,6 +257,11 @@ class TrackExplorer:
                                      preset=self.preset, trace=True)
         self.astar_result = astar(g, self.start_id, self.target_id,
                                   preset=self.preset, trace=True)
+        dij_path = self.dij_result.path if self.dij_result else None
+        self.alt_result = find_alternative_paths(
+            g, self.start_id, self.target_id,
+            main_path=dij_path, max_paths=5, preset=self.preset,
+        )
         finish = self.config.get("finish_vertex", 0)
         self.dead_ends = find_dead_ends(g, finish)
         try:
@@ -528,91 +534,122 @@ class TrackExplorer:
         D.draw_neu_raised(self.screen, info_rect, 20,
                           BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH)
 
-        # SECTION 1: Route Planner (y: 90 .. 325)
-        head1 = self.font_header.render("ROUTE PLANNER", True, TEXT_DARK)
-        self.screen.blit(head1, (948, 92))
+        font_xs = _safe_sys_font(12, bold=False)
+        font_xs_b = _safe_sys_font(12, bold=True)
+
+        # SECTION 1: Route Planner (y: 86 .. 200)
+        head1 = self.font_subhead.render("ROUTE PLANNER", True, TEXT_DARK)
+        self.screen.blit(head1, (946, 88))
 
         # Preset pills
         for btn in self.preset_buttons:
             btn.draw(self.screen, self._get_font(btn.font_type))
 
-        # Start / Target row
-        st_txt = f"Start: Node {self.start_id}    Target: Node {self.target_id}"
-        st_surf = self.font_body_b.render(st_txt, True, ACCENT_DEEP)
-        self.screen.blit(st_surf, (948, 218))
+        st_txt = f"Start: Node {self.start_id}   →   Target: Node {self.target_id}"
+        st_surf = self.font_small_b.render(st_txt, True, ACCENT_DEEP)
+        self.screen.blit(st_surf, (946, 182))
 
-        # Metric rows (Path Cost, Distance, Time)
-        cost_val = "—"
-        dist_val = "—"
-        time_val = "—"
-        if self.dij_result and self.dij_result.path:
-            dist_m, time_s = self._compute_path_metrics(self.dij_result.path)
-            cost_val = f"{self.dij_result.cost:.3f}"
-            dist_val = f"{dist_m:.0f} m"
-            time_val = f"{time_s:.1f} s"
-
-        metrics = [
-            ("Path Cost:", cost_val),
-            ("Distance:", dist_val),
-            ("Est. Time:", time_val),
-        ]
-        my = 246
-        for lbl, val in metrics:
-            lbl_surf = self.font_body.render(lbl, True, TEXT_MUTED)
-            val_surf = self.font_body_b.render(val, True, ACCENT)
-            self.screen.blit(lbl_surf, (948, my))
-            self.screen.blit(val_surf, (1238 - val_surf.get_width(), my))
-            my += 22
-
-        # Short path string
-        path_str = self._short_path(self.dij_result.path if self.dij_result else None)
-        path_lbl = self.font_small.render(f"Path: {path_str}", True, TEXT_MUTED)
-        self.screen.blit(path_lbl, (948, my + 2))
-
-        # Divider 1
-        D.draw_neu_divider(self.screen, 948, 1242, 342,
+        D.draw_neu_divider(self.screen, 946, 1244, 204,
                            shadow_color=BG_SHADOW_DARK, highlight_color=BG_LIGHT_HIGH)
 
-        # SECTION 2: Graph Info (y: 352 .. 480)
-        head2 = self.font_header.render("GRAPH INFO", True, TEXT_DARK)
-        self.screen.blit(head2, (948, 352))
+        # SECTION 2: Dijkstra vs A* Weighted Comparison (y: 210 .. 336)
+        head_da = self.font_small_b.render(f"DIJKSTRA vs A* ({self.preset.upper()})", True, TEXT_DARK)
+        self.screen.blit(head_da, (946, 210))
 
+        # Column headers
+        self.screen.blit(font_xs_b.render("Metric", True, TEXT_MUTED), (946, 230))
+        self.screen.blit(font_xs_b.render("Dijkstra", True, ACCENT_DEEP), (1095, 230))
+        self.screen.blit(font_xs_b.render("A*", True, ACCENT_DEEP), (1195, 230))
+
+        dij_cost = f"{self.dij_result.cost:.3f}" if (self.dij_result and self.dij_result.cost < float("inf")) else "inf"
+        ast_cost = f"{self.astar_result.cost:.3f}" if (self.astar_result and self.astar_result.cost < float("inf")) else "inf"
+        dist_m, time_s = self._compute_path_metrics(self.dij_result.path if self.dij_result else None)
+
+        da_rows = [
+            ("Cost:", dij_cost, ast_cost),
+            ("Dist / Time:", f"{dist_m:.0f}m / {time_s:.1f}s", f"{dist_m:.0f}m / {time_s:.1f}s"),
+            ("Expanded:", str(self.dij_result.expanded_vertices if self.dij_result else 0),
+                          str(self.astar_result.expanded_vertices if self.astar_result else 0)),
+            ("Relaxed:", str(self.dij_result.relaxed_edges if self.dij_result else 0),
+                         str(self.astar_result.relaxed_edges if self.astar_result else 0)),
+            ("Heap Ops:", str(self.dij_result.heap_operations if self.dij_result else 0),
+                          str(self.astar_result.heap_operations if self.astar_result else 0)),
+        ]
+        dy = 248
+        for lbl, v_d, v_a in da_rows:
+            self.screen.blit(font_xs.render(lbl, True, TEXT_MUTED), (946, dy))
+            sd = font_xs_b.render(v_d, True, TEXT_DARK)
+            sa = font_xs_b.render(v_a, True, ACCENT)
+            self.screen.blit(sd, (1152 - sd.get_width(), dy))
+            self.screen.blit(sa, (1242 - sa.get_width(), dy))
+            dy += 16
+
+        D.draw_neu_divider(self.screen, 946, 1244, 334,
+                           shadow_color=BG_SHADOW_DARK, highlight_color=BG_LIGHT_HIGH)
+
+        # SECTION 3: BFS & DFS Analysis (y: 340 .. 446)
+        head_bd = self.font_small_b.render("BFS & DFS ANALYSIS", True, TEXT_DARK)
+        self.screen.blit(head_bd, (946, 340))
+
+        bfs_hops = self.bfs_result.edge_count if self.bfs_result else 0
+        bfs_vis = self.bfs_result.visited_count if self.bfs_result else 0
+        bfs_ex = self.bfs_result.examined_edges if self.bfs_result else 0
+        dfs_cyc = "Yes" if (self.dfs_result and self.dfs_result.has_cycle) else "No"
         de_str = ", ".join(str(x) for x in self.dead_ends) if self.dead_ends else "None"
-        cp_count = len(self.config.get("mandatory_checkpoints", []))
 
-        g_info = [
+        bd_rows = [
+            ("BFS Hops / Visited:", f"{bfs_hops} hops | {bfs_vis} nodes"),
+            ("BFS Examined Edges:", f"{bfs_ex}"),
+            ("DFS Cycle / Comps:", f"{dfs_cyc} | {self.comp_count} comp(s)"),
+            ("Dead Ends (DFS):", de_str),
             ("Vertices / Edges:", f"{len(self.graph.vertices)} / {len(self.graph.edges)}"),
-            ("Checkpoints:", f"{cp_count} mandatory"),
-            ("Dead ends (DFS):", de_str),
-            ("Components:", f"{self.comp_count}"),
         ]
-        gy = 384
-        for lbl, val in g_info:
-            lbl_surf = self.font_body.render(lbl, True, TEXT_MUTED)
-            val_surf = self.font_body_b.render(val, True, TEXT_DARK)
-            self.screen.blit(lbl_surf, (948, gy))
-            self.screen.blit(val_surf, (1238 - val_surf.get_width(), gy))
-            gy += 22
+        by = 360
+        for lbl, val in bd_rows:
+            self.screen.blit(font_xs.render(lbl, True, TEXT_MUTED), (946, by))
+            sv = font_xs_b.render(val, True, TEXT_DARK)
+            self.screen.blit(sv, (1242 - sv.get_width(), by))
+            by += 16
 
-        # Divider 2
-        D.draw_neu_divider(self.screen, 948, 1242, 482,
+        D.draw_neu_divider(self.screen, 946, 1244, 444,
                            shadow_color=BG_SHADOW_DARK, highlight_color=BG_LIGHT_HIGH)
 
-        # SECTION 3: Controls (y: 494 .. 620)
-        head3 = self.font_header.render("CONTROLS", True, TEXT_DARK)
-        self.screen.blit(head3, (948, 492))
+        # SECTION 4: Bounded Alternative Paths (y: 450 .. 582)
+        head_alt = self.font_small_b.render("ALTERNATIVE PATHS (DFS BOUNDED)", True, TEXT_DARK)
+        self.screen.blit(head_alt, (946, 450))
+
+        ay = 470
+        alt_paths = self.alt_result.paths if self.alt_result else []
+        alt_costs = self.alt_result.costs if self.alt_result else []
+        if not alt_paths:
+            self.screen.blit(font_xs.render("No alternative paths found.", True, TEXT_MUTED), (946, ay))
+        else:
+            for idx, (ap, ac) in enumerate(zip(alt_paths[:4], alt_costs[:4]), start=1):
+                p_txt = self._short_path(ap, max_len=6)
+                line = f"{idx}. {p_txt} ({len(ap)-1}h, c={ac:.2f})"
+                if len(line) > 46:
+                    line = line[:44] + ".."
+                self.screen.blit(font_xs.render(line, True, TEXT_DARK), (946, ay))
+                ay += 18
+
+        D.draw_neu_divider(self.screen, 946, 1244, 550,
+                           shadow_color=BG_SHADOW_DARK, highlight_color=BG_LIGHT_HIGH)
+
+        # SECTION 5: Controls (y: 556 .. 688)
+        head3 = self.font_small_b.render("CONTROLS", True, TEXT_DARK)
+        self.screen.blit(head3, (946, 558))
 
         ctrl_lines = [
-            "• Click node: set start",
-            "• Shift+Click: set target",
-            "• TAB: cycle preset | SPACE: recompute",
-            "• ESC: return to circuit select",
+            "• Click node: set start | Shift+Click: target",
+            "• Cyan=BFS  Yellow=Dijkstra  Blue=A*",
+            "• TAB: cycle preset  |  SPACE: recompute",
+            "• ESC: return back",
         ]
-        cy = 524
+        cy = 580
         for cline in ctrl_lines:
-            c_surf = self.font_small.render(cline, True, TEXT_MUTED)
-            self.screen.blit(c_surf, (948, cy))
-            cy += 20
+            c_surf = font_xs.render(cline, True, TEXT_MUTED)
+            self.screen.blit(c_surf, (946, cy))
+            cy += 18
 
     # ------------------------------------------------------------------
     def _draw_bottom_bar(self) -> None:

@@ -18,32 +18,23 @@ Transition at an available station j:
             dp[j+1][f+a-d_j] = min(..., dp[j][f] + stop_time(a))
 where stop_time(0)=0 and stop_time(a>0)=FUEL_STATION_STOP_TIME.
 
+Parent pointers keyed by destination state (j+1, nf) -> (prev_f, purchase_a)
+guarantee exact backward reconstruction of the optimal purchase sequence.
+
 At the destination (j=m), no purchase allowed:
     if f >= d_{m-1}: arrival is feasible with dp[m][f - d_{m-1}].
 
 Start state: dp[0][f0] = 0 where f0 = racer's actual starting fuel.
 
-Fuel scaling
-------------
-If fuel costs are fractional, define a scaling unit (e.g. tenths) and
-scale all distances, capacities, and starting fuel by the same factor.
-The report must document this choice. Here FUEL_SCALE = 1 (integer units)
-for simplicity; callers scale before invoking.
-
 Complexity
 ----------
-    O(m * C * MAX_BUY) time   (since a ranges up to MAX_BUY)
+    O(m * C * MAX_BUY) time
     O(m * C) space
-With MAX_BUY fixed (40) this is O(m*C), but the constant matters for
-report — this matches the spec's "O(mC²) in the straightforward
-implementation".
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Optional
-
-from src.utils import constants as C
 
 
 INF = float("inf")
@@ -88,9 +79,10 @@ def refuel_dp(stations_fuel_to_next: list[int],
     if station_available is None:
         station_available = [True] * m
 
-    # dp[j][f]
+    # dp[j][f] = minimum total stop time upon arriving at station j with fuel f
     dp = [[INF] * (capacity + 1) for _ in range(m + 1)]
-    choice = [[0] * (capacity + 1) for _ in range(m + 1)]  # amount bought at each step
+    # parent[(j + 1, nf)] = (prev_f, purchase_a)
+    parent: dict[tuple[int, int], tuple[int, int]] = {}
     dp[0][start_fuel] = 0.0
 
     for j in range(m):
@@ -106,16 +98,16 @@ def refuel_dp(stations_fuel_to_next: list[int],
                         continue
                     cost = base + (stop_time if a > 0 else 0.0)
                     nf = f + a - d_j
-                    if cost < dp[j + 1][nf]:
+                    if 0 <= nf <= capacity and cost < dp[j + 1][nf]:
                         dp[j + 1][nf] = cost
-                        choice[j][f] = a
+                        parent[(j + 1, nf)] = (f, a)
             else:
                 if f >= d_j:
                     cost = base
                     nf = f - d_j
-                    if cost < dp[j + 1][nf]:
+                    if 0 <= nf <= capacity and cost < dp[j + 1][nf]:
                         dp[j + 1][nf] = cost
-                        choice[j][f] = 0
+                        parent[(j + 1, nf)] = (f, 0)
 
     # find best terminal state at destination m
     best_f = -1
@@ -125,36 +117,20 @@ def refuel_dp(stations_fuel_to_next: list[int],
             best_time = dp[m][f]
             best_f = f
 
-    if best_time == INF:
+    if best_time == INF or best_f < 0:
         return RefuelPlan(feasible=False, min_time=INF,
                           purchases=[0] * m)
 
-    # reconstruct purchases backwards
+    # reconstruct purchases backwards using destination-keyed parent pointers
     purchases = [0] * m
-    f = best_f
+    cur_f = best_f
     for j in range(m - 1, -1, -1):
-        # We need the previous fuel level f_prev such that
-        # f_prev + choice[j][f_prev] - d_j = f. choice[j][f_prev] is
-        # what we stored, so try every f_prev consistent with dp.
-        d_j = stations_fuel_to_next[j]
-        # Search f_prev that minimizes dp[j][f_prev] + stop_time(a) subject to
-        # f = f_prev + a - d_j and dp[j][f_prev] + (stop or 0) == dp[j+1][f]
-        found = False
-        for f_prev in range(capacity + 1):
-            if dp[j][f_prev] == INF:
-                continue
-            a = choice[j][f_prev]
-            if f_prev + a - d_j != f:
-                continue
-            expected = dp[j][f_prev] + (stop_time if a > 0 else 0.0)
-            if expected == dp[j + 1][f]:
-                purchases[j] = a
-                f = f_prev
-                found = True
-                break
-        if not found:
-            # shouldn't happen unless INF arithmetic kicked in
-            purchases[j] = 0
+        entry = parent.get((j + 1, cur_f))
+        if entry is None:
+            return RefuelPlan(feasible=False, min_time=INF, purchases=[0] * m)
+        prev_f, a = entry
+        purchases[j] = a
+        cur_f = prev_f
 
     return RefuelPlan(feasible=True, min_time=best_time,
                       purchases=purchases)

@@ -45,6 +45,20 @@ def _norm_obstacle(status: EdgeStatus) -> float:
     return 1.0 if status == EdgeStatus.RESTRICTED else 0.0
 
 
+# Additional engine presets that must not alter frozen constants.COST_PRESETS
+_EXTRA_PRESETS = {
+    "shortest_distance": {"w_d": 1.0, "w_t": 0.0, "w_f": 0.0, "w_r": 0.0, "w_o": 0.0},
+}
+
+
+def _weights_for(preset: str) -> dict[str, float]:
+    if preset in C.COST_PRESETS:
+        return C.COST_PRESETS[preset]
+    if preset in _EXTRA_PRESETS:
+        return _EXTRA_PRESETS[preset]
+    return C.COST_PRESETS["balanced"]
+
+
 # ---------------------------------------------------------------
 # Effective attributes (accounts for temporary effects)
 # Temporary effects are attached by event_scheduler on the Edge
@@ -54,7 +68,7 @@ def _norm_obstacle(status: EdgeStatus) -> float:
 # ---------------------------------------------------------------
 def effective_difficulty(edge: Edge) -> float:
     delta = getattr(edge, "difficulty_delta", 0.0)
-    return max(1.0, edge.difficulty + delta)
+    return min(5.0, max(1.0, edge.difficulty + delta))
 
 
 def effective_speed_multiplier(edge: Edge) -> float:
@@ -66,7 +80,7 @@ def effective_speed_multiplier(edge: Edge) -> float:
 # ---------------------------------------------------------------
 def edge_cost(edge: Edge, preset: str = "balanced") -> float:
     """Non-negative scalar cost used by Dijkstra/A*. Clamped to >= 0."""
-    weights = C.COST_PRESETS.get(preset, C.COST_PRESETS["balanced"])
+    weights = _weights_for(preset)
 
     D = _norm_distance(edge.distance)
     T = _norm_time(edge.base_time / effective_speed_multiplier(edge))
@@ -114,5 +128,5 @@ def min_cost_per_distance(preset: str = "balanced") -> float:
     admissible (assuming edge.distance >= straight-line distance,
     as required by the spec).
     """
-    weights = C.COST_PRESETS.get(preset, C.COST_PRESETS["balanced"])
+    weights = _weights_for(preset)
     return weights["w_d"] / C.REF_DISTANCE
