@@ -17,7 +17,7 @@ becomes unreachable. The validator must catch both defects.
     - unreachable: 4 -> cp5
     - no fuel-plan route: 4 -> 5
     - need >=2 shortcuts, found 0
-  Saved invalid candidate -> D:\Semester 5\Design & Algo\Project\smart-racing-championship\experiments\results\challenge1\invalid_candidate.json
+  Saved invalid candidate -> d:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge1\invalid_candidate.json
 
 Part B: generator pipeline (attempts)
 ----------------------------------------------------------------------

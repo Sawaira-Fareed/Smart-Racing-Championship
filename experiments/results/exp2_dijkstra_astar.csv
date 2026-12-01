@@ -1,7 +1,7 @@
 case,V,E,dij_mean_ms,dij_expanded,dij_relaxed,dij_heap_ops,dij_cost,ast_mean_ms,ast_expanded,ast_relaxed,ast_heap_ops,ast_cost,cost_match
-sparse_small,50,75,0.378,37,52,91,1.6849,0.396,28,49,79,1.87091,False
-sparse_medium,200,300,2.073,136,190,331,2.203463,2.322,82,162,247,2.203463,True
-dense_small,50,200,0.885,32,60,101,1.039779,0.628,11,46,58,1.039779,True
-dense_medium,200,800,4.643,153,252,424,1.278264,2.24,64,229,298,1.29775,False
+sparse_small,50,75,0.51,8,23,32,0.718504,0.169,3,8,12,0.718504,True
+sparse_medium,200,300,1.535,37,89,127,1.280313,0.738,11,40,52,1.280313,True
+dense_small,50,200,2.801,38,58,99,1.141262,1.026,12,46,59,1.141262,True
+dense_medium,200,800,0.259,2,10,13,0.3868,0.381,2,10,13,0.3868,True
 source_eq_target,30,50,0,1,0,2,0.0,0,1,0,2,0.0,True
 blocked_edges,30,50,0,26,32,60,1.5823876923117317,0,18,33,53,1.5823876923117317,True
