@@ -1638,7 +1638,7 @@ class AlgorithmLab:
 
         # Play / Pause Toggle
         play_rect = pygame.Rect(self.controls_rect.x + 20, y, 90, 40)
-        play_label = "PAUSE" if self.playing else "PLAY"
+        play_label = "PAUSE" if self.playing else "PAY"
         D.draw_neu_raised(self.screen, play_rect, radius=10,
                           base_color=T.BG_BASE,
                           shadow_color=T.BG_SHADOW_DARK,

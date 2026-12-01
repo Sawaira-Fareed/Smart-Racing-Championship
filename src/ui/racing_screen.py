@@ -117,13 +117,21 @@ class RacingScreen:
         self.pulse_time: float = 0.0
         self.ticker_scroll: float = 0.0
 
+        # Human control UI feedback timers
+        self.nitro_flash_timer: float = 0.0
+        self.toast_message: str = ""
+        self.toast_color: tuple[int, int, int] = TEXT_DARK
+        self.toast_timer: float = 0.0
+
         # Layout Geometry
         # Top HUD: 88px (y=0..88)
+        # Main Track + Sidebar: y=94..702 (h=608)
+        # Bottom Control Hint Bar: y=708..738 (h=30)
         # Event ticker: 56px (y=744..800)
-        # Graph Card: x=20, y=94, w=890, h=636
-        self.graph_card_rect = pygame.Rect(20, 94, 890, 636)
+        self.graph_card_rect = pygame.Rect(20, 94, 890, 608)
         self.graph_well_rect = self.graph_card_rect.inflate(-16, -16)
-        self.sidebar_rect    = pygame.Rect(930, 94, 330, 636)
+        self.sidebar_rect    = pygame.Rect(930, 94, 330, 608)
+        self.hint_bar_rect   = pygame.Rect(20, 708, C.SCREEN_WIDTH - 40, 30)
 
         # Coordinate transformation
         self.to_screen, self.to_screen_pt = _compute_graph_transform(
@@ -149,6 +157,7 @@ class RacingScreen:
         self.engine = RaceEngine(self.graph, self.config, self.racers,
                                  preset=self.preset)
         self.human = human
+        self.human_id = human.id
 
         # Apply Part A start_id selection if provided
         if self.start_id is not None and self.start_id in self.graph.vertices:
@@ -163,10 +172,18 @@ class RacingScreen:
         self.prev_positions: dict[int, tuple[float, float]] = {
             r.id: (r.position_x, r.position_y) for r in self.racers
         }
+        self.nitro_flash_timer = 0.0
+        self.toast_message = ""
+        self.toast_timer = 0.0
 
     # ------------------------------------------------------------------
     # Input handling
     # ------------------------------------------------------------------
+    def _show_toast(self, msg: str, color: tuple[int, int, int], duration: float = 1.2) -> None:
+        self.toast_message = msg
+        self.toast_color = color
+        self.toast_timer = duration
+
     def handle_event(self, event: pygame.event.Event) -> str | None:
         if event.type == pygame.KEYDOWN:
             if self.engine.is_over() and event.key in (pygame.K_RETURN, pygame.K_SPACE):
@@ -176,18 +193,59 @@ class RacingScreen:
             if event.key == pygame.K_p:
                 self.paused = not self.paused
                 return None
-            if event.key == pygame.K_n:
-                self.engine.activate_nitro(self.human.id)
-                return None
-            if event.key == pygame.K_r:
-                self._build_race()
-                return None
             if event.key == pygame.K_LEFTBRACKET:
                 self.speed_idx = max(0, self.speed_idx - 1)
                 return None
             if event.key == pygame.K_RIGHTBRACKET:
                 self.speed_idx = min(len(SIM_SPEEDS) - 1, self.speed_idx + 1)
                 return None
+
+            if not self.paused and not self.engine.is_over():
+                if event.key == pygame.K_SPACE:
+                    ok = self.engine.request_human_nitro(self.human_id)
+                    if ok:
+                        self.nitro_flash_timer = 0.2
+                        self._show_toast("Nitro activated!", (45, 175, 95), 1.0)
+                    else:
+                        self._show_toast("No nitro available", DANGER, 1.0)
+                    return None
+
+                if event.key == pygame.K_r:
+                    if self.engine.request_human_refuel(self.human_id):
+                        self._show_toast("Refuelling…", (45, 165, 95), C.FUEL_STATION_STOP_TIME)
+                    else:
+                        self._show_toast("Can't refuel here", TEXT_MUTED, 0.9)
+                    return None
+
+                if event.key == pygame.K_s:
+                    new_pref = not self.human.prefer_shortcut
+                    self.engine.set_human_prefer_shortcut(self.human.id, new_pref)
+                    if new_pref:
+                        self._show_toast("Shortcuts: PREFERRED", (45, 165, 95), 1.4)
+                    else:
+                        self._show_toast("Shortcuts: BALANCED", TEXT_MUTED, 1.4)
+                    return None
+
+                if event.key == pygame.K_f:
+                    if getattr(self.human, "detour_target_station", None) is not None:
+                        self.engine.cancel_human_detour(self.human_id)
+                        self._show_toast("Detour cancelled", TEXT_MUTED, 1.2)
+                    else:
+                        res = self.engine.request_human_detour_to_fuel(self.human_id)
+                        if res["ok"]:
+                            self._show_toast(
+                                f"Detour to station {res['station_id']} (cost {res['detour_cost']:.1f})",
+                                (45, 175, 95), 1.6,
+                            )
+                        else:
+                            msg = {
+                                "not_human": "Only for human racer",
+                                "tank_full": "Tank is full",
+                                "already_at_station": "At station — press R to refuel",
+                                "no_reachable_station": "No reachable fuel station",
+                            }.get(res["reason"], "Cannot detour")
+                            self._show_toast(msg, DANGER, 1.3)
+                    return None
 
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             pos = event.pos
@@ -227,8 +285,15 @@ class RacingScreen:
     # Physics & State Update
     # ------------------------------------------------------------------
     def update(self, dt_ms: int) -> None:
-        self.pulse_time += dt_ms / 1000.0
-        self.ticker_scroll += (dt_ms / 1000.0) * 45.0
+        real_dt = dt_ms / 1000.0
+        self.pulse_time += real_dt
+        self.ticker_scroll += real_dt * 45.0
+        if self.nitro_flash_timer > 0.0:
+            self.nitro_flash_timer = max(0.0, self.nitro_flash_timer - real_dt)
+        if self.toast_timer > 0.0:
+            self.toast_timer = max(0.0, self.toast_timer - real_dt)
+            if self.toast_timer <= 0.0:
+                self.toast_message = ""
 
         # Update button hover lerps
         m_pos = pygame.mouse.get_pos()
@@ -278,7 +343,10 @@ class RacingScreen:
         # 3. Sidebar (Right: Leaderboard + Player Status)
         self._draw_sidebar()
 
-        # 4. Bottom Event Ticker
+        # 4. Bottom Control Hint Bar
+        self._draw_control_hint_bar()
+
+        # 5. Bottom Event Ticker
         self._draw_event_ticker_bar()
 
         # 5. Modals / Overlays
@@ -313,7 +381,7 @@ class RacingScreen:
         # Interactive action pills: Pause, Restart, Exit
         for name, rect, label in [
             ("pause", self.btn_pause, "PAUSE [P]"),
-            ("restart", self.btn_restart, "RESTART [R]"),
+            ("restart", self.btn_restart, "RESTART"),
             ("exit", self.btn_exit, "EXIT [ESC]"),
         ]:
             h_t = self.hud_btn_hover[name]
@@ -390,15 +458,60 @@ class RacingScreen:
             D.draw_car_sprite(self.screen, c_pos, c_angle, c_col,
                               is_player=r.is_human, name=c_name, font=self.font_small_b)
 
+        # 4. Green flash border ONLY when nitro fires
+        if self.nitro_flash_timer > 0.0:
+            pygame.draw.rect(self.screen, (50, 200, 95), self.graph_card_rect, width=4, border_radius=20)
+
+        # 5. Context prompt / Refuelling / Toast overlay inside canvas
+        if self.engine.is_racer_refuelling(self.human_id):
+            pill = pygame.Rect(self.graph_well_rect.x + 14, self.graph_well_rect.y + 12, 180, 32)
+            D.draw_neu_raised(self.screen, pill, 12, blend_color(BG_BASE, (50, 175, 95), 0.22),
+                              BG_SHADOW_DARK, BG_LIGHT_HIGH)
+            D.draw_neu_text(self.screen, "Refuelling…", self.font_small_b, (35, 130, 70), pill.center)
+        elif self.human.station_pause_remaining > 0.0:
+            rem = self.human.station_pause_remaining
+            prompt_str = f"R: Refuel here   (auto-continue in {rem:.1f}s)"
+            p_surf = self.font_small_b.render(prompt_str, True, (30, 125, 65))
+            pill = pygame.Rect(self.graph_well_rect.x + 14, self.graph_well_rect.y + 12,
+                               max(280, p_surf.get_width() + 28), 32)
+            D.draw_neu_raised(self.screen, pill, 12, blend_color(BG_BASE, (60, 180, 110), 0.2),
+                              BG_SHADOW_DARK, BG_LIGHT_HIGH)
+            self.screen.blit(p_surf, p_surf.get_rect(center=pill.center))
+        elif self.engine.can_human_refuel(self.human_id):
+            prompt_str = f"R: Refuel here (fuel: {int(round(self.human.fuel))}/100)"
+            pill = pygame.Rect(self.graph_well_rect.x + 14, self.graph_well_rect.y + 12, 260, 32)
+            D.draw_neu_raised(self.screen, pill, 12, blend_color(BG_BASE, (60, 180, 110), 0.2),
+                              BG_SHADOW_DARK, BG_LIGHT_HIGH)
+            D.draw_neu_text(self.screen, prompt_str, self.font_small_b, (30, 125, 65), pill.center)
+
+        detour_id = getattr(self.human, "detour_target_station", None)
+        if detour_id is not None:
+            d_txt = f"Detour → Station {detour_id} (F: cancel)"
+            d_surf = self.font_small_b.render(d_txt, True, (30, 130, 75))
+            dw = max(220, d_surf.get_width() + 24)
+            d_pill = pygame.Rect(self.graph_well_rect.right - dw - 14,
+                                 self.graph_well_rect.y + 12, dw, 32)
+            D.draw_neu_raised(self.screen, d_pill, 12, blend_color(BG_BASE, (60, 180, 110), 0.18),
+                              BG_SHADOW_DARK, BG_LIGHT_HIGH)
+            self.screen.blit(d_surf, d_surf.get_rect(center=d_pill.center))
+
+        if self.toast_timer > 0.0 and self.toast_message:
+            t_surf = self.font_subhead.render(self.toast_message, True, self.toast_color)
+            tw = max(160, t_surf.get_width() + 36)
+            toast_rect = pygame.Rect(self.graph_well_rect.centerx - tw // 2,
+                                     self.graph_well_rect.y + 12, tw, 34)
+            D.draw_neu_raised(self.screen, toast_rect, 14, BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH)
+            self.screen.blit(t_surf, t_surf.get_rect(center=toast_rect.center))
+
     # ------------------------------------------------------------------
     def _draw_sidebar(self) -> None:
         # Leaderboard Card (Top)
         lb_rect = pygame.Rect(self.sidebar_rect.x, self.sidebar_rect.y,
-                              self.sidebar_rect.width, 300)
+                              self.sidebar_rect.width, 286)
         D.draw_neu_raised(self.screen, lb_rect, 18, BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH)
 
         head_surf = self.font_header.render("LEADERBOARD", True, TEXT_DARK)
-        self.screen.blit(head_surf, (lb_rect.x + 20, lb_rect.y + 16))
+        self.screen.blit(head_surf, (lb_rect.x + 20, lb_rect.y + 14))
 
         # Sort racers by progress
         def progress(r: Racer):
@@ -409,10 +522,10 @@ class RacingScreen:
             return (1, r.lap, r.next_checkpoint, r.edge_progress)
 
         ordered = sorted(self.racers, key=progress, reverse=True)
-        row_y = lb_rect.y + 54
+        row_y = lb_rect.y + 50
 
         for rank, r in enumerate(ordered, start=1):
-            row_rect = pygame.Rect(lb_rect.x + 14, row_y, lb_rect.width - 28, 52)
+            row_rect = pygame.Rect(lb_rect.x + 14, row_y, lb_rect.width - 28, 48)
             if r.is_human:
                 # Highlight player row
                 D.draw_neu_pressed(self.screen, row_rect, 12,
@@ -455,37 +568,46 @@ class RacingScreen:
             f_rect = pygame.Rect(row_rect.right - 64, row_rect.centery - 5, 56, 10)
             D.draw_fuel_bar(self.screen, f_rect, r.fuel, max_fuel=C.MAX_FUEL, show_label=False)
 
-            row_y += 56
+            row_y += 54
 
         # Player Status Card (Bottom)
-        ps_rect = pygame.Rect(self.sidebar_rect.x, lb_rect.bottom + 16,
-                              self.sidebar_rect.width, 320)
+        ps_rect = pygame.Rect(self.sidebar_rect.x, lb_rect.bottom + 12,
+                              self.sidebar_rect.width, 310)
         D.draw_neu_raised(self.screen, ps_rect, 18, BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH)
 
         head_ps = self.font_header.render("YOUR STATUS", True, TEXT_DARK)
-        self.screen.blit(head_ps, (ps_rect.x + 20, ps_rect.y + 16))
+        self.screen.blit(head_ps, (ps_rect.x + 20, ps_rect.y + 14))
 
-        # Fuel Meter
+        # Fuel Meter (amber < 25%, red < 10%)
         fuel_lbl = self.font_small_b.render("FUEL CAPACITY", True, TEXT_MUTED)
-        self.screen.blit(fuel_lbl, (ps_rect.x + 20, ps_rect.y + 50))
-        fuel_bar_rect = pygame.Rect(ps_rect.x + 20, ps_rect.y + 70, ps_rect.width - 40, 20)
-        D.draw_fuel_bar(self.screen, fuel_bar_rect, self.human.fuel, max_fuel=C.MAX_FUEL,
-                        show_label=True, font=self.font_small_b)
+        self.screen.blit(fuel_lbl, (ps_rect.x + 20, ps_rect.y + 44))
+        detour_id = getattr(self.human, "detour_target_station", None)
+        if detour_id is not None:
+            dt_surf = self.font_small_b.render(f"Detour → St {detour_id} (F: cancel)", True, (35, 145, 85))
+            self.screen.blit(dt_surf, (ps_rect.right - 20 - dt_surf.get_width(), ps_rect.y + 44))
+        fuel_bar_rect = pygame.Rect(ps_rect.x + 20, ps_rect.y + 64, ps_rect.width - 40, 18)
+        self._draw_human_fuel_bar(fuel_bar_rect, self.human.fuel, max_fuel=C.MAX_FUEL)
 
-        # Nitro Pips
+        # Nitro Pips + Manual SPACE key indicator
         nitro_lbl = self.font_small_b.render("NITRO CHARGES", True, TEXT_MUTED)
-        self.screen.blit(nitro_lbl, (ps_rect.x + 20, ps_rect.y + 104))
-        D.draw_nitro_pips(self.screen, (ps_rect.x + 60, ps_rect.y + 130),
+        self.screen.blit(nitro_lbl, (ps_rect.x + 20, ps_rect.y + 94))
+        space_hint = f"SPACE  Nitro ({self.human.nitro_charges}/{C.MAX_NITRO})"
+        space_col = ACCENT_DEEP if self.human.nitro_charges > 0 else TEXT_MUTED
+        space_surf = self.font_small_b.render(space_hint, True, space_col)
+        self.screen.blit(space_surf, (ps_rect.right - 20 - space_surf.get_width(), ps_rect.y + 94))
+        D.draw_nitro_pips(self.screen, (ps_rect.x + 60, ps_rect.y + 118),
                           charges=self.human.nitro_charges, max_charges=C.MAX_NITRO,
                           font=self.font_small_b)
 
         # Speed & Boost indicator
-        speed_boost = "1.5× NITRO BOOST!" if self.human.nitro_active_until > self.engine.elapsed else "1.0× NORMAL"
-        speed_col = ACCENT if "NITRO" in speed_boost else TEXT_DARK
+        nitro_active = (self.human.nitro_active_until > self.engine.elapsed
+                        or self.human.nitro_remaining_time > 0.0)
+        speed_boost = "1.5× NITRO BOOST!" if nitro_active else "1.0× NORMAL"
+        speed_col = (210, 145, 20) if nitro_active else TEXT_DARK
         sp_lbl = self.font_small.render("Engine Output:", True, TEXT_MUTED)
         sp_val = self.font_body_b.render(speed_boost, True, speed_col)
-        self.screen.blit(sp_lbl, (ps_rect.x + 20, ps_rect.y + 158))
-        self.screen.blit(sp_val, (ps_rect.x + 130, ps_rect.y + 156))
+        self.screen.blit(sp_lbl, (ps_rect.x + 20, ps_rect.y + 144))
+        self.screen.blit(sp_val, (ps_rect.x + 130, ps_rect.y + 142))
 
         # Next Waypoint / Checkpoint
         next_cp = self.human.next_checkpoint + 1
@@ -493,25 +615,89 @@ class RacingScreen:
         cp_txt = f"Checkpoint {next_cp} of {cp_total}" if next_cp <= cp_total else "Finish Line"
         wp_lbl = self.font_small.render("Next Waypoint:", True, TEXT_MUTED)
         wp_val = self.font_body_b.render(cp_txt, True, ACCENT_DEEP)
-        self.screen.blit(wp_lbl, (ps_rect.x + 20, ps_rect.y + 188))
-        self.screen.blit(wp_val, (ps_rect.x + 130, ps_rect.y + 186))
+        self.screen.blit(wp_lbl, (ps_rect.x + 20, ps_rect.y + 170))
+        self.screen.blit(wp_val, (ps_rect.x + 130, ps_rect.y + 168))
 
-        # Start / Target / Preset summary (Part A validation)
-        st_lbl = self.font_small.render("Start Node:", True, TEXT_MUTED)
+        # Node & Active Route Preset summary
+        st_lbl = self.font_small.render("Current Node:", True, TEXT_MUTED)
         st_val = self.font_body_b.render(f"Node {self.human.current_vertex}", True, TEXT_DARK)
-        self.screen.blit(st_lbl, (ps_rect.x + 20, ps_rect.y + 218))
-        self.screen.blit(st_val, (ps_rect.x + 130, ps_rect.y + 216))
+        self.screen.blit(st_lbl, (ps_rect.x + 20, ps_rect.y + 196))
+        self.screen.blit(st_val, (ps_rect.x + 130, ps_rect.y + 194))
 
-        tg_val_str = f"Node {self.target_id}" if self.target_id is not None else "Finish"
-        tg_lbl = self.font_small.render("Route Target:", True, TEXT_MUTED)
-        tg_val = self.font_body_b.render(tg_val_str, True, TEXT_DARK)
-        self.screen.blit(tg_lbl, (ps_rect.x + 20, ps_rect.y + 246))
-        self.screen.blit(tg_val, (ps_rect.x + 130, ps_rect.y + 244))
-
+        active_preset = "Speed (Shortcuts)" if self.human.prefer_shortcut else "Balanced"
+        pr_col = (45, 165, 95) if self.human.prefer_shortcut else ACCENT
         pr_lbl = self.font_small.render("Route Preset:", True, TEXT_MUTED)
-        pr_val = self.font_body_b.render(self.preset.capitalize(), True, ACCENT)
-        self.screen.blit(pr_lbl, (ps_rect.x + 20, ps_rect.y + 274))
-        self.screen.blit(pr_val, (ps_rect.x + 130, ps_rect.y + 272))
+        pr_val = self.font_body_b.render(active_preset, True, pr_col)
+        self.screen.blit(pr_lbl, (ps_rect.x + 20, ps_rect.y + 222))
+        self.screen.blit(pr_val, (ps_rect.x + 130, ps_rect.y + 220))
+
+        # Shortcuts & Refuel Interactive Status Pills
+        sc_state = "ON" if self.human.prefer_shortcut else "OFF"
+        sc_col = (40, 155, 85) if self.human.prefer_shortcut else TEXT_MUTED
+        sc_pill = pygame.Rect(ps_rect.x + 20, ps_rect.y + 252, ps_rect.width - 40, 22)
+        sc_surf = self.font_small_b.render(f"S  Shortcuts [{sc_state}]", True, sc_col)
+        self.screen.blit(sc_surf, (sc_pill.x, sc_pill.y))
+
+        if self.engine.is_racer_refuelling(self.human_id):
+            rf_txt = "Refuelling… (pit stop 2.0s)"
+            rf_col = (40, 155, 85)
+        elif self.human.station_pause_remaining > 0.0:
+            rf_txt = f"R: Refuel here ({self.human.station_pause_remaining:.1f}s)"
+            rf_col = (40, 155, 85)
+        elif self.engine.can_human_refuel(self.human_id):
+            rf_txt = f"R  Refuel here (fuel: {int(round(self.human.fuel))}/100)"
+            rf_col = (40, 155, 85)
+        else:
+            rf_txt = "R  Refuel here (at fuel station)"
+            rf_col = TEXT_MUTED
+        rf_surf = self.font_small_b.render(rf_txt, True, rf_col)
+        self.screen.blit(rf_surf, (ps_rect.x + 20, ps_rect.y + 276))
+
+    def _draw_human_fuel_bar(self, rect: pygame.Rect, current_fuel: float,
+                             max_fuel: float = 100.0) -> None:
+        pygame.draw.rect(self.screen, (200, 190, 220), rect, border_radius=rect.height // 2)
+        inner_trough = rect.inflate(-2, -2)
+        pygame.draw.rect(self.screen, (45, 36, 62), inner_trough, border_radius=inner_trough.height // 2)
+
+        pct = max(0.0, min(1.0, current_fuel / max(1.0, max_fuel)))
+        if pct > 0.0:
+            fill_w = max(rect.height, int(inner_trough.width * pct))
+            fill_rect = pygame.Rect(inner_trough.x, inner_trough.y,
+                                    min(fill_w, inner_trough.width), inner_trough.height)
+            if pct < 0.10:
+                bar_col = (225, 75, 85)     # Red < 10%
+            elif pct < 0.25:
+                bar_col = (245, 175, 45)    # Amber < 25%
+            else:
+                bar_col = (60, 195, 120)    # Green >= 25%
+            pygame.draw.rect(self.screen, bar_col, fill_rect, border_radius=fill_rect.height // 2)
+
+        txt = self.font_small_b.render(f"{int(current_fuel)} / {int(max_fuel)}", True, (248, 245, 255))
+        self.screen.blit(txt, txt.get_rect(center=rect.center))
+
+    # ------------------------------------------------------------------
+    def _draw_control_hint_bar(self) -> None:
+        D.draw_neu_raised(self.screen, self.hint_bar_rect, 12,
+                          blend_color(BG_BASE, BG_LIGHT_HIGH, 0.25),
+                          BG_SHADOW_DARK, BG_LIGHT_HIGH)
+        sc_state = "ON" if self.human.prefer_shortcut else "OFF"
+        if self.engine.is_racer_refuelling(self.human_id):
+            refuel_hint = "R: Refuelling…"
+        elif self.human.station_pause_remaining > 0.0:
+            refuel_hint = f"R: Refuel here (auto-continue in {self.human.station_pause_remaining:.1f}s)"
+        else:
+            refuel_hint = "R: Refuel"
+        detour_id = getattr(self.human, "detour_target_station", None)
+        detour_hint = f"F: Detour→{detour_id} (cancel)" if detour_id is not None else "F: Detour to fuel"
+        hint_text = (
+            f"{detour_hint}"
+            f"   |   SPACE: Nitro ({self.human.nitro_charges}/{C.MAX_NITRO})"
+            f"   |   {refuel_hint}"
+            f"   |   S: Shortcuts {sc_state}"
+        )
+        hint_col = (35, 135, 75) if (self.human.station_pause_remaining > 0.0 or self.engine.can_human_refuel(self.human_id)) else TEXT_DARK
+        D.draw_neu_text(self.screen, hint_text, self.font_small_b, hint_col,
+                        self.hint_bar_rect.center)
 
     # ------------------------------------------------------------------
     def _draw_event_ticker_bar(self) -> None:
@@ -547,7 +733,7 @@ class RacingScreen:
         self.screen.blit(title, title.get_rect(center=(C.SCREEN_WIDTH // 2, modal_rect.y + 45)))
 
         # Stacked action buttons
-        for by, label in [(360, "▶ RESUME (P)"), (416, "↻ RESTART (R)"), (472, "← EXIT (ESC)")]:
+        for by, label in [(360, "▶ RESUME (P)"), (416, "↻ RESTART"), (472, "← EXIT (ESC)")]:
             brect = pygame.Rect(440, by, 400, 44)
             D.draw_neu_raised(self.screen, brect, 14, BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH)
             D.draw_neu_text(self.screen, label, self.font_subhead, ACCENT_DEEP, brect.center)

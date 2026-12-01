@@ -32,7 +32,7 @@ import heapq
 from dataclasses import dataclass
 from typing import Optional
 
-from src.algorithms.dijkstra import dijkstra
+from src.algorithms.dijkstra import dijkstra, dijkstra_multi_leg
 from src.core.graph import Graph, VertexType
 from src.core.racer import (
     Racer, RaceResult, STRATEGY_FIXED_MAIN, STRATEGY_HUMAN,
@@ -102,16 +102,29 @@ class RaceEngine:
         self._fixed_main_routes: dict[int, list[int]] = {}
         # Per-racer nitro activation until time (kept for backward compatibility)
         self._nitro_until: dict[int, float] = {}
+        # Human-only manual control state
+        self._human_refuel_requested: dict[int, bool] = {}
+        self._human_last_prefer_shortcut: dict[int, bool] = {}
+        self._at_station_for: dict[int, int] = {}
+        self._station_dismissed: dict[int, int] = {}
 
         for r in racers:
             r.reset_for_race(self.start_vertex, C.MAX_FUEL)
+            r.detour_target_station = None
             r.position_x = graph.vertices[self.start_vertex].x
             r.position_y = graph.vertices[self.start_vertex].y
+            if r.is_human:
+                self._human_last_prefer_shortcut[r.id] = r.prefer_shortcut
             if r.strategy_type == STRATEGY_FIXED_MAIN:
                 wps = list(self.mandatory_checkpoints) + [self.finish_vertex]
                 self._fixed_main_routes[r.id] = compute_fixed_main_route(
                     self.graph, self.start_vertex, wps
                 )
+
+        for r in self.racers:
+            # Ensure initial nitro allocation per spec Section 4.1
+            if r.nitro_charges == 0:
+                r.nitro_charges = C.MAX_NITRO
 
         self._log("Race started.")
 
@@ -122,6 +135,13 @@ class RaceEngine:
         if self.is_over():
             return
         self.elapsed += dt
+
+        for r in self.racers:
+            if not r.finished and not r.dnf:
+                r.nitro_remaining_time = max(0.0, r.nitro_active_until - self.elapsed)
+                if r.is_human and self._human_last_prefer_shortcut.get(r.id) != r.prefer_shortcut:
+                    self._human_last_prefer_shortcut[r.id] = r.prefer_shortcut
+                    self._invalidate_racer(r)
 
         # 1. Fire scheduled events (may mutate the graph).
         fired = self.scheduler.tick(self.elapsed)
@@ -202,9 +222,46 @@ class RaceEngine:
                 self._pit_wait_remaining[racer.id] = new_wait
                 return
             self._pit_wait_remaining.pop(racer.id, None)
+            self._human_refuel_requested.pop(racer.id, None)
             dt -= consumed
             if dt <= 1e-9:
                 return
+
+        # ----- 1b. Human 2.0s decision pause window at active fuel station -----
+        if racer.is_human and racer.id not in self._active_edge:
+            cur_v = self.graph.vertices[racer.current_vertex]
+            if racer.station_pause_remaining > 0.0:
+                if not cur_v.active:
+                    racer.station_pause_remaining = 0.0
+                    self._at_station_for.pop(racer.id, None)
+                else:
+                    consumed = min(racer.station_pause_remaining, dt)
+                    new_pause = racer.station_pause_remaining - consumed
+                    racer.total_time = self.elapsed
+                    if new_pause > 1e-9:
+                        racer.station_pause_remaining = new_pause
+                        return
+                    racer.station_pause_remaining = 0.0
+                    st_id = self._at_station_for.pop(racer.id, cur_v.id)
+                    self._station_dismissed[racer.id] = st_id
+                    dt -= consumed
+                    if dt <= 1e-9:
+                        return
+            elif (cur_v.type == VertexType.FUEL_STATION
+                    and cur_v.active
+                    and racer.fuel < C.MAX_FUEL
+                    and racer.id not in self._at_station_for
+                    and self._station_dismissed.get(racer.id) != cur_v.id):
+                pause = max(0.0, 2.0 - dt)
+                racer.total_time = self.elapsed
+                if pause > 1e-9:
+                    racer.station_pause_remaining = pause
+                    self._at_station_for[racer.id] = cur_v.id
+                    return
+                self._station_dismissed[racer.id] = cur_v.id
+                dt -= 2.0
+                if dt <= 1e-9:
+                    return
 
         # ----- 2. Check active mid-edge traversal -----
         if racer.id in self._active_edge and racer.edge_progress > 0.0:
@@ -226,11 +283,12 @@ class RaceEngine:
         if racer.id not in self._active_edge:
             cur_v = self.graph.vertices[racer.current_vertex]
 
-            # If at an active fuel station and targeted it or fuel < 25%, refuel first
-            if (cur_v.type == VertexType.FUEL_STATION and cur_v.active
+            # AI-only auto-refuel when at an active fuel station and targeted or fuel < 25%.
+            # Human racers ONLY refuel via request_human_refuel() (R key).
+            if (not racer.is_human
+                    and cur_v.type == VertexType.FUEL_STATION and cur_v.active
                     and (self._refuel_target.get(racer.id) == racer.current_vertex
-                         or should_refuel(racer, self, racer.current_vertex)
-                         or (racer.is_human and racer.fuel < C.AI_REFUEL_THRESHOLD * C.MAX_FUEL))):
+                         or should_refuel(racer, self, racer.current_vertex))):
                 if self._try_refuel(racer):
                     self._refuel_target.pop(racer.id, None)
                     self._invalidate_racer(racer)
@@ -298,7 +356,7 @@ class RaceEngine:
                 or (racer.fuel - edge_base_fuel) < min_station_after
             )
 
-            if low_fuel and racer.id not in self._refuel_target:
+            if not racer.is_human and low_fuel and racer.id not in self._refuel_target:
                 # If currently standing at an active fuel station and still < MAX_FUEL, top up
                 if cur_v.type == VertexType.FUEL_STATION and cur_v.active and racer.fuel < C.MAX_FUEL:
                     if self._try_refuel(racer):
@@ -381,13 +439,16 @@ class RaceEngine:
         racer.current_edge_id = -1
         racer.current_vertex = to_v
         self._active_edge.pop(racer.id, None)
+        if racer.is_human and self._station_dismissed.get(racer.id) != to_v:
+            self._station_dismissed.pop(racer.id, None)
 
         # Nitro pickup at arrival
         self._maybe_collect_nitro(racer, to_v)
 
-        # Fuel station arrival if targeted (or low fuel)
+        # AI-only fuel station arrival auto-refuel; human enters 2.0s pause window
         dest_v = self.graph.vertices[to_v]
-        if (dest_v.type == VertexType.FUEL_STATION and dest_v.active
+        if (not racer.is_human
+                and dest_v.type == VertexType.FUEL_STATION and dest_v.active
                 and (self._refuel_target.get(racer.id) == to_v
                      or should_refuel(racer, self, to_v)
                      or (racer.fuel < 60.0 and self._refuel_target.get(racer.id) == to_v))):
@@ -399,6 +460,20 @@ class RaceEngine:
             self._invalidate_racer(racer)
         elif self._refuel_target.get(racer.id) == to_v:
             self._refuel_target.pop(racer.id, None)
+
+        if racer.is_human and getattr(racer, "detour_target_station", None) == to_v:
+            racer.detour_target_station = None
+
+        if (racer.is_human
+                and dest_v.type == VertexType.FUEL_STATION and dest_v.active
+                and racer.fuel < C.MAX_FUEL
+                and racer.id not in self._at_station_for
+                and self._station_dismissed.get(racer.id) != to_v):
+            racer.station_pause_remaining = 2.0
+            self._at_station_for[racer.id] = to_v
+            self._invalidate_racer(racer)
+            self._log(f"{racer.name}: at fuel station {to_v} (press R to refuel)")
+            return
 
         # Checkpoint progression (strict sequential order)
         if (racer.next_checkpoint < len(self.mandatory_checkpoints)
@@ -436,6 +511,10 @@ class RaceEngine:
     # Routing
     # ------------------------------------------------------------------
     def _ensure_route(self, racer: Racer) -> None:
+        if racer.is_human and self._human_last_prefer_shortcut.get(racer.id) != racer.prefer_shortcut:
+            self._human_last_prefer_shortcut[racer.id] = racer.prefer_shortcut
+            self._invalidate_racer(racer)
+
         if racer.id in self._route_cache:
             return
 
@@ -457,10 +536,27 @@ class RaceEngine:
             self._refuel_target.pop(racer.id, None)
 
         waypoints = self._waypoints_for(racer)
+        detour_st = getattr(racer, "detour_target_station", None) if racer.is_human else None
+        if detour_st is not None:
+            st_v = self.graph.vertices.get(detour_st)
+            if st_v is not None and st_v.active and detour_st != racer.current_vertex:
+                preset = self._route_preset_for(racer)
+                detour_res = dijkstra_multi_leg(
+                    self.graph, racer.current_vertex, [detour_st] + waypoints, preset=preset
+                )
+                if detour_res.feasible and len(detour_res.full_path) >= 2:
+                    self._route_cache[racer.id] = (detour_res.full_path, detour_res.total_cost)
+                    return
+                leg1 = dijkstra(self.graph, racer.current_vertex, detour_st, preset=preset)
+                if leg1.cost < float("inf") and len(leg1.path) >= 2:
+                    self._route_cache[racer.id] = (leg1.path, leg1.cost)
+                    return
+            racer.detour_target_station = None
+
         fixed = self._fixed_main_routes.get(racer.id)
         path, cost = plan_route_for_racer(
             racer, self.graph, waypoints,
-            default_preset=self.preset,
+            default_preset=self._route_preset_for(racer),
             fixed_main_route=fixed,
             avoid_vertex=self._prev_vertex.get(racer.id),
         )
@@ -482,8 +578,8 @@ class RaceEngine:
         self._route_cache.pop(racer.id, None)
 
     def _route_preset_for(self, racer: Racer) -> str:
-        if racer.strategy_type == STRATEGY_HUMAN:
-            return self.preset
+        if racer.is_human or racer.strategy_type == STRATEGY_HUMAN:
+            return "speed" if racer.prefer_shortcut else "balanced"
         return engine_preset_for(racer)
 
     # ------------------------------------------------------------------
@@ -627,7 +723,7 @@ class RaceEngine:
         return total
 
     # ------------------------------------------------------------------
-    # Nitro activation (public — UI button or AI can call)
+    # Nitro & Human Manual Controls (Spec §2.3)
     # ------------------------------------------------------------------
     def activate_nitro(self, racer_id: int) -> bool:
         racer = self._racer_by_id(racer_id)
@@ -635,7 +731,171 @@ class RaceEngine:
             return False
         racer.nitro_charges -= 1
         racer.nitro_active_until = self.elapsed + C.NITRO_DURATION
+        racer.nitro_remaining_time = C.NITRO_DURATION
         self._log(f"{racer.name}: NITRO!")
+        return True
+
+    def request_human_nitro(self, racer_id: int) -> bool:
+        """Activate nitro ONLY when explicitly requested by the human racer."""
+        racer = self._racer_by_id(racer_id)
+        if not racer.is_human or racer.finished or racer.dnf:
+            return False
+        if racer.nitro_charges <= 0:
+            self._log(f"{racer.name}: No nitro charges")
+            return False
+        if racer.nitro_active_until > self.elapsed or racer.nitro_remaining_time > 0.0:
+            return False
+        racer.nitro_charges -= 1
+        racer.nitro_active_until = self.elapsed + C.NITRO_DURATION
+        racer.nitro_remaining_time = C.NITRO_DURATION
+        self._log(f"{racer.name}: NITRO!")
+        return True
+
+    def get_racer(self, racer_id: int) -> Racer:
+        return self._racer_by_id(racer_id)
+
+    def get_human_racer(self) -> Optional[Racer]:
+        for r in self.racers:
+            if r.is_human:
+                return r
+        return None
+
+    def can_human_refuel(self, racer_id: int) -> bool:
+        """True if the human racer is currently eligible to refuel via R."""
+        racer = self._racer_by_id(racer_id)
+        if not racer.is_human or racer.finished or racer.dnf:
+            return False
+        if self._pit_wait_remaining.get(racer.id, 0.0) > 0.0:
+            return False
+        if racer.fuel >= C.MAX_FUEL:
+            return False
+        if racer.id in self._at_station_for:
+            st = self.graph.vertices.get(self._at_station_for[racer.id])
+            if st is not None and st.type == VertexType.FUEL_STATION and st.active:
+                return True
+        if racer.id in self._active_edge and racer.edge_progress > 0.15:
+            return False
+        v = self.graph.vertices.get(racer.current_vertex)
+        return bool(v is not None and v.type == VertexType.FUEL_STATION and v.active)
+
+    def request_human_refuel(self, racer_id: int) -> bool:
+        """Refuel human racer ONLY when explicitly requested (R key) at an active station."""
+        if not self.can_human_refuel(racer_id):
+            return False
+        racer = self._racer_by_id(racer_id)
+        st_id = self._at_station_for.pop(racer.id, racer.current_vertex)
+        racer.station_pause_remaining = 0.0
+        self._station_dismissed[racer.id] = st_id
+        if racer.id in self._active_edge:
+            cur_v = self.graph.vertices[racer.current_vertex]
+            racer.edge_progress = 0.0
+            racer.current_edge_id = -1
+            racer.position_x = cur_v.x
+            racer.position_y = cur_v.y
+            self._active_edge.pop(racer.id, None)
+        self._human_refuel_requested[racer.id] = True
+        ok = self._try_refuel(racer)
+        if ok:
+            self._invalidate_racer(racer)
+        else:
+            self._human_refuel_requested.pop(racer.id, None)
+        return ok
+
+    def is_racer_refuelling(self, racer_id: int) -> bool:
+        """True while a racer is stopped at a fuel station for the 2.0s pit wait."""
+        return self._pit_wait_remaining.get(racer_id, 0.0) > 0.0
+
+    def request_human_detour_to_fuel(self, racer_id: int) -> dict:
+        """Reroute human racer through the nearest reachable active fuel station."""
+        racer = self._racer_by_id(racer_id)
+
+        if not racer.is_human:
+            return {"ok": False, "reason": "not_human", "station_id": None, "detour_cost": None}
+
+        if racer.fuel >= C.MAX_FUEL:
+            return {"ok": False, "reason": "tank_full", "station_id": None, "detour_cost": None}
+
+        if racer.id in self._at_station_for:
+            return {
+                "ok": False,
+                "reason": "already_at_station",
+                "station_id": self._at_station_for[racer.id],
+                "detour_cost": 0.0,
+            }
+        if racer.id not in self._active_edge:
+            cur_v = self.graph.vertices.get(racer.current_vertex)
+            if cur_v is not None and cur_v.type == VertexType.FUEL_STATION and cur_v.active:
+                return {
+                    "ok": False,
+                    "reason": "already_at_station",
+                    "station_id": cur_v.id,
+                    "detour_cost": 0.0,
+                }
+
+        origin = (
+            self._active_edge[racer.id][1]
+            if racer.id in self._active_edge
+            else racer.current_vertex
+        )
+        preset = self._route_preset_for(racer)
+        best_station: Optional[int] = None
+        best_cost = float("inf")
+
+        for v in self.graph.vertices.values():
+            if v.type != VertexType.FUEL_STATION or not v.active:
+                continue
+            if v.id == racer.current_vertex and racer.id not in self._active_edge:
+                continue
+            if v.id == origin:
+                res_cost = 0.0
+                if res_cost < best_cost:
+                    best_cost = res_cost
+                    best_station = v.id
+                continue
+            res = dijkstra(self.graph, origin, v.id, preset=preset)
+            if res.cost < float("inf") and len(res.path) >= 2 and res.cost < best_cost:
+                best_cost = res.cost
+                best_station = v.id
+
+        if best_station is None:
+            return {
+                "ok": False,
+                "reason": "no_reachable_station",
+                "station_id": None,
+                "detour_cost": None,
+            }
+
+        racer.detour_target_station = best_station
+        self._station_dismissed.pop(racer.id, None)
+        self._invalidate_racer(racer)
+        self._log(f"{racer.name}: detour set -> fuel station {best_station}")
+        return {
+            "ok": True,
+            "reason": "detour_set",
+            "station_id": best_station,
+            "detour_cost": best_cost,
+        }
+
+    def cancel_human_detour(self, racer_id: int) -> bool:
+        """Cancel active human fuel detour and revert to normal route."""
+        racer = self._racer_by_id(racer_id)
+        if not racer.is_human or getattr(racer, "detour_target_station", None) is None:
+            return False
+        racer.detour_target_station = None
+        self._invalidate_racer(racer)
+        self._log(f"{racer.name}: detour cancelled")
+        return True
+
+    def set_human_prefer_shortcut(self, racer_id: int, prefer: bool) -> bool:
+        """Toggle human shortcut preference and invalidate route cache immediately."""
+        racer = self._racer_by_id(racer_id)
+        if not racer.is_human:
+            return False
+        racer.prefer_shortcut = bool(prefer)
+        self._human_last_prefer_shortcut[racer.id] = racer.prefer_shortcut
+        self._invalidate_racer(racer)
+        label = "PREFERRED" if racer.prefer_shortcut else "BALANCED"
+        self._log(f"{racer.name}: Shortcuts {label}")
         return True
 
     # ------------------------------------------------------------------

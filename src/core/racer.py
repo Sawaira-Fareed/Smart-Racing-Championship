@@ -39,6 +39,9 @@ class Racer:
     edge_progress: float = 0.0          # 0.0 = at from_vertex, 1.0 = at to_vertex
     current_edge_id: int = -1
     nitro_active_until: float = 0.0     # elapsed_time when nitro expires
+    nitro_remaining_time: float = 0.0   # seconds of nitro boost remaining
+    prefer_shortcut: bool = False       # human shortcut route preference
+    station_pause_remaining: float = 0.0  # 2.0s human decision window at station
 
     def reset_for_race(self, start_vertex: int, full_fuel: float) -> None:
         self.current_vertex = start_vertex
@@ -54,6 +57,9 @@ class Racer:
         self.edge_progress = 0.0
         self.current_edge_id = -1
         self.nitro_active_until = 0.0
+        self.nitro_remaining_time = 0.0
+        self.prefer_shortcut = False
+        self.station_pause_remaining = 0.0
 
 
 @dataclass
