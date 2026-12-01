@@ -57,9 +57,16 @@ class GenerationReport:
     succeeded: bool = False
     rejected_placements: list[tuple[str, int]] = field(default_factory=list)
     rejected_candidates: list[tuple[int, list[str]]] = field(default_factory=list)
+    rejected: list[dict] = field(default_factory=list)
 
 
 LAST_GEN_REPORT = GenerationReport()
+
+
+def generate_track_with_report(cfg: GenConfig) -> tuple[dict, GenerationReport]:
+    """Run generate_track(cfg) and return (track_dict, GenerationReport)."""
+    track = generate_track(cfg)
+    return track, LAST_GEN_REPORT
 
 
 # ---------------------------------------------------------------------
@@ -81,6 +88,11 @@ def generate_track(cfg: GenConfig) -> dict:
         placed = _backtrack_place_elements(g, cfg, rng, report)
         if not placed:
             report.rejected_candidates.append((attempt, ["backtracking_placement_failed"]))
+            report.rejected.append({
+                "stage": "placement",
+                "reason": "backtracking_placement_failed",
+                "data": {"attempt": attempt},
+            })
             continue
 
         from src.utils.validators import validate_graph
@@ -90,6 +102,11 @@ def generate_track(cfg: GenConfig) -> dict:
             LAST_GEN_REPORT = report
             return _serialise(g, cfg)
         report.rejected_candidates.append((attempt, list(vr.errors)))
+        report.rejected.append({
+            "stage": "validation",
+            "reason": "; ".join(vr.errors),
+            "data": {"attempt": attempt, "errors": list(vr.errors)},
+        })
 
     LAST_GEN_REPORT = report
     raise RuntimeError(f"Backtracking failed after {MAX_ATTEMPTS} attempts")
@@ -387,6 +404,12 @@ def _backtrack_place_elements(
                 # Loop closure check: last checkpoint must reach start/finish
                 if start_v.id not in reach_map[prev_vid]:
                     report.rejected_placements.append(("loop_closure_unreachable", prev_vid))
+                    pv = g.vertices[prev_vid]
+                    report.rejected.append({
+                        "stage": "checkpoints",
+                        "reason": "loop_closure_unreachable",
+                        "data": {"vertex_id": prev_vid, "x": pv.x, "y": pv.y},
+                    })
                     return False
                 return True
 
@@ -404,6 +427,11 @@ def _backtrack_place_elements(
                 # Pruning 1: Directed reachability from previous checkpoint
                 if cand.id not in reach_map[prev_vid]:
                     report.rejected_placements.append(("cp_unreachable", cand.id))
+                    report.rejected.append({
+                        "stage": "checkpoints",
+                        "reason": "cp_unreachable",
+                        "data": {"vertex_id": cand.id, "x": cand.x, "y": cand.y},
+                    })
                     continue
 
                 # Pruning 2: Checkpoint spacing constraint
@@ -412,6 +440,11 @@ def _backtrack_place_elements(
                     for p in chosen_cps
                 ):
                     report.rejected_placements.append(("cp_spacing", cand.id))
+                    report.rejected.append({
+                        "stage": "checkpoints",
+                        "reason": "cp_spacing",
+                        "data": {"vertex_id": cand.id, "x": cand.x, "y": cand.y},
+                    })
                     continue
 
                 chosen_cps.append(cand)
@@ -455,6 +488,11 @@ def _backtrack_place_elements(
                     for f in fuel_placed
                 ):
                     report.rejected_placements.append(("fuel_spacing", cand.id))
+                    report.rejected.append({
+                        "stage": "fuel_stations",
+                        "reason": "fuel_spacing",
+                        "data": {"vertex_id": cand.id, "x": cand.x, "y": cand.y},
+                    })
                     continue
                 fuel_placed.append(cand)
                 fuel_used.add(cand.id)
@@ -484,11 +522,21 @@ def _backtrack_place_elements(
             break
         if e.id in bridges:
             report.rejected_placements.append(("bridge_protection", e.id))
+            report.rejected.append({
+                "stage": "obstacles",
+                "reason": "bridge_protection",
+                "data": {"edge_id": e.id},
+            })
             continue
         if e.is_shortcut:
             continue
         if e.from_vertex in restricted_vertices or e.to_vertex in restricted_vertices:
             report.rejected_placements.append(("obstacle_spacing", e.id))
+            report.rejected.append({
+                "stage": "obstacles",
+                "reason": "obstacle_spacing",
+                "data": {"edge_id": e.id},
+            })
             continue
         if e.from_vertex in cp_ids and e.to_vertex in cp_ids:
             # Avoid restricting main direct checkpoint-to-checkpoint edge if only 1 route
