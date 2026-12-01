@@ -131,6 +131,7 @@ class App:
             self.running = False
             return
         if name == "main_menu":
+            self.mode = "menu"
             self.screens = {"main_menu": MainMenu(self.screen)}
             self.current_screen_name = "main_menu"
             return
@@ -227,12 +228,12 @@ class App:
                 scr = self.screens[self.current_screen_name]
                 action = scr.handle_event(event)
 
-                # Racing screen check: race ended?
-                if (action is None
-                        and self.current_screen_name == "racing"):
-                    if scr.engine.is_over():     # type: ignore
-                        self._finalize_race()
-                        action = "handled"
+                # Racing screen check: transition ONLY on explicit Race Over confirm
+                if (action == "race_complete"
+                        and self.current_screen_name == "racing"
+                        and scr.engine.is_over()):     # type: ignore
+                    self._finalize_race()
+                    action = "handled"
 
                 if action:
                     self._handle_action(action)
@@ -272,10 +273,15 @@ class App:
             return
 
         if action == "back":
-            if self.current_screen_name == "track_explorer":
+            if self.current_screen_name == "track_explorer" and self.mode in ("championship", "quick_race"):
                 self._open_track_select(self.mode)
             else:
                 self._goto("main_menu")
+            return
+
+        if action == "track_explorer":
+            self.mode = "menu"
+            self._open_track_explorer(0)
             return
 
         if action == "start_race":

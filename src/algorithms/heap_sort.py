@@ -17,22 +17,27 @@ from typing import Callable
 
 def heap_sort(items: list,
               comparator: Callable[[object, object], int],
-              trace: bool = False) -> tuple[list, list]:
+              trace: bool | list | None = False) -> tuple[list, list]:
     arr = list(items)
-    trace_list: list = []
+    record = isinstance(trace, list) or bool(trace)
+    trace_list: list = trace if isinstance(trace, list) else []
+    if record:
+        trace_list.append(("initial", list(arr)))
     n = len(arr)
 
     # Build max-heap
     for i in range(n // 2 - 1, -1, -1):
-        _sift_down(arr, i, n, comparator, trace_list, trace)
+        _sift_down(arr, i, n, comparator, trace_list, record)
 
     # Extract max repeatedly
     for end in range(n - 1, 0, -1):
         arr[0], arr[end] = arr[end], arr[0]
-        if trace:
-            trace_list.append(("swap", 0, end))
-        _sift_down(arr, 0, end, comparator, trace_list, trace)
+        if record:
+            trace_list.append(("swap", 0, end, (0, end), list(arr)))
+        _sift_down(arr, 0, end, comparator, trace_list, record)
 
+    if record:
+        trace_list.append(("final", list(arr)))
     return arr, trace_list
 
 
@@ -51,5 +56,5 @@ def _sift_down(arr: list, root: int, size: int,
             return
         arr[root], arr[largest] = arr[largest], arr[root]
         if trace:
-            trace_list.append(("swap", root, largest))
+            trace_list.append(("swap", root, largest, (0, max(0, size - 1)), list(arr)))
         root = largest
