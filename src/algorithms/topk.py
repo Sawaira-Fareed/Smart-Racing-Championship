@@ -18,12 +18,15 @@ from typing import Callable
 
 
 def top_k(items: list, k: int,
-          comparator: Callable[[object, object], int]) -> list:
+          comparator: Callable[[object, object], int],
+          trace: list | None = None) -> list:
     """Size-k max-heap over rank: keeps the k best items seen so far.
 
     Complexity: O(n log k), O(k) space.
     """
     if k <= 0 or not items:
+        if trace is not None:
+            trace.append(("final", []))
         return []
     k = min(k, len(items))
 
@@ -34,30 +37,48 @@ def top_k(items: list, k: int,
         wrapped = _Rev(item, comparator)
         if len(heap) < k:
             heapq.heappush(heap, wrapped)
+            action = "insert"
         elif comparator(item, heap[0].item) < 0:
             # item ranks ahead of the current worst -> replace
             heapq.heapreplace(heap, wrapped)
+            action = "insert"
+        else:
+            action = "skip"
+        if trace is not None:
+            trace.append((action, item, [w.item for w in heap]))
 
     survivors = [w.item for w in heap]
     survivors.sort(key=cmp_to_key(comparator))
+    if trace is not None:
+        trace.append(("final", list(survivors)))
     return survivors
 
 
 def top_k_by_heapify(items: list, k: int,
-                     comparator: Callable[[object, object], int]) -> list:
+                     comparator: Callable[[object, object], int],
+                     trace: list | None = None) -> list:
     """Alternative: heapify all n items in O(n), then extract best k in O(k log n).
 
     Uses _BestFirst so Python's min-heap keeps the #1 ranked entry at index 0.
     Complexity: O(n + k log n), O(n) space.
     """
     if k <= 0 or not items:
+        if trace is not None:
+            trace.append(("final", []))
         return []
     k = min(k, len(items))
     wrapped = [_BestFirst(item, comparator) for item in items]
     heapq.heapify(wrapped)            # O(n)
+    if trace is not None:
+        trace.append(("heapify", None, [w.item for w in wrapped]))
     out = []
     for _ in range(k):
-        out.append(heapq.heappop(wrapped).item)   # O(log n) each
+        popped = heapq.heappop(wrapped).item   # O(log n) each
+        out.append(popped)
+        if trace is not None:
+            trace.append(("extract", popped, [w.item for w in wrapped], list(out)))
+    if trace is not None:
+        trace.append(("final", list(out)))
     return out
 
 

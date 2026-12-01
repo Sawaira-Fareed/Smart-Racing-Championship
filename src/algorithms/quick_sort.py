@@ -19,10 +19,15 @@ from typing import Callable
 
 def quick_sort(items: list,
                comparator: Callable[[object, object], int],
-               trace: bool = False) -> tuple[list, list]:
+               trace: bool | list | None = False) -> tuple[list, list]:
     arr = list(items)
-    trace_list: list = []
-    _quick_sort(arr, 0, len(arr) - 1, comparator, trace_list, trace)
+    record = isinstance(trace, list) or bool(trace)
+    trace_list: list = trace if isinstance(trace, list) else []
+    if record:
+        trace_list.append(("initial", list(arr)))
+    _quick_sort(arr, 0, len(arr) - 1, comparator, trace_list, record)
+    if record:
+        trace_list.append(("final", list(arr)))
     return arr, trace_list
 
 
@@ -33,7 +38,7 @@ def _quick_sort(arr: list, lo: int, hi: int,
         return
     lt, gt = _partition_three_way(arr, lo, hi, cmp, trace_list, trace)
     if trace:
-        trace_list.append(("partition", lo, hi, lt, gt))
+        trace_list.append(("partition", lo, hi, lt, gt, list(arr)))
     _quick_sort(arr, lo, lt - 1, cmp, trace_list, trace)
     _quick_sort(arr, gt + 1, hi, cmp, trace_list, trace)
 
@@ -56,12 +61,12 @@ def _partition_three_way(arr: list, lo: int, hi: int,
         if c < 0:
             arr[lt], arr[i] = arr[i], arr[lt]
             if trace:
-                trace_list.append(("swap", lt, i))
+                trace_list.append(("swap", lt, i, (lo, hi), list(arr)))
             lt += 1; i += 1
         elif c > 0:
             arr[i], arr[gt] = arr[gt], arr[i]
             if trace:
-                trace_list.append(("swap", i, gt))
+                trace_list.append(("swap", i, gt, (lo, hi), list(arr)))
             gt -= 1
         else:
             i += 1
