@@ -142,5 +142,8 @@ class Graph:
         cps.sort(key=lambda v: v.checkpoint_order)
         return cps
 
+    def num_vertices(self) -> int:
+        return len(self.vertices)
+
     def __repr__(self) -> str:
         return f"Graph(V={len(self.vertices)}, E={len(self.edges)})"

@@ -3,9 +3,9 @@ Top-k retrieval (Act 5, Section 5.5).
 
 Two strategies exposed:
     top_k(items, k, comparator)            -> size-k min-heap, O(n log k), O(k) space
-    top_k_by_heapify(items, k, comparator)-> heapify O(n) + k extract-min O(k log n)
+    top_k_by_heapify(items, k, comparator) -> heapify O(n) + k extract-min O(k log n)
 
-Both must return the SAME k items in the SAME order as the first k entries
+Both return the SAME k items in the SAME order as the first k entries
 of a full sort under the same comparator.
 
 Return value is a list of length min(k, len(items)).
@@ -19,11 +19,7 @@ from typing import Callable
 
 def top_k(items: list, k: int,
           comparator: Callable[[object, object], int]) -> list:
-    """Size-k min-heap: keeps the k best items seen so far.
-
-    The heap stores (negated comparator key, item) using a wrapper because
-    the comparator returns an int, not a sortable scalar. We convert every
-    item into a comparable wrapper and use heapq on wrappers.
+    """Size-k max-heap over rank: keeps the k best items seen so far.
 
     Complexity: O(n log k), O(k) space.
     """
@@ -31,9 +27,8 @@ def top_k(items: list, k: int,
         return []
     k = min(k, len(items))
 
-    # We use a size-k max-heap over the comparator: "worst" item on top.
-    # Since heapq is a min-heap, we wrap each item in _Rev so the comparison
-    # direction flips.
+    # Keep the k best items in a bounded heap where the worst of the k
+    # survivors stays at the top (_Rev flips comparison for Python's min-heap).
     heap: list = []
     for item in items:
         wrapped = _Rev(item, comparator)
@@ -43,7 +38,6 @@ def top_k(items: list, k: int,
             # item ranks ahead of the current worst -> replace
             heapq.heapreplace(heap, wrapped)
 
-    # Heap currently holds the k best items in *reverse* order (worst at top).
     survivors = [w.item for w in heap]
     survivors.sort(key=cmp_to_key(comparator))
     return survivors
@@ -51,14 +45,15 @@ def top_k(items: list, k: int,
 
 def top_k_by_heapify(items: list, k: int,
                      comparator: Callable[[object, object], int]) -> list:
-    """Alternative: heapify all n items in O(n), then extract k in O(k log n).
+    """Alternative: heapify all n items in O(n), then extract best k in O(k log n).
 
+    Uses _BestFirst so Python's min-heap keeps the #1 ranked entry at index 0.
     Complexity: O(n + k log n), O(n) space.
     """
     if k <= 0 or not items:
         return []
     k = min(k, len(items))
-    wrapped = [_Rev(item, comparator) for item in items]
+    wrapped = [_BestFirst(item, comparator) for item in items]
     heapq.heapify(wrapped)            # O(n)
     out = []
     for _ in range(k):
@@ -67,9 +62,27 @@ def top_k_by_heapify(items: list, k: int,
 
 
 # ----------------------------------------------------------------------
-# Wrapper so we can use heapq with an int comparator
+# Wrappers so we can use heapq with an int comparator
 # ----------------------------------------------------------------------
+class _BestFirst:
+    """Direct comparator wrapper: best item floats to index 0 of heapq."""
+    __slots__ = ("item", "cmp")
+
+    def __init__(self, item, comparator):
+        self.item = item
+        self.cmp = comparator
+
+    def __lt__(self, other: "_BestFirst") -> bool:
+        return self.cmp(self.item, other.item) < 0
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, _BestFirst):
+            return NotImplemented
+        return self.cmp(self.item, other.item) == 0
+
+
 class _Rev:
+    """Reverse comparator wrapper: worst item floats to index 0 of heapq."""
     __slots__ = ("item", "cmp")
 
     def __init__(self, item, comparator):
@@ -77,8 +90,6 @@ class _Rev:
         self.cmp = comparator
 
     def __lt__(self, other: "_Rev") -> bool:
-        # Reverse comparison so heapq's min-heap behaves as a max-heap
-        # (i.e. "worst item" floats to the top of the heap).
         return self.cmp(self.item, other.item) > 0
 
     def __eq__(self, other: object) -> bool:

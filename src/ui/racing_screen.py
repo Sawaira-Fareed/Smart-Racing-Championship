@@ -169,6 +169,8 @@ class RacingScreen:
     # ------------------------------------------------------------------
     def handle_event(self, event: pygame.event.Event) -> str | None:
         if event.type == pygame.KEYDOWN:
+            if self.engine.is_over() and event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                return "race_complete"
             if event.key == pygame.K_ESCAPE:
                 return "main_menu"
             if event.key == pygame.K_p:
@@ -204,9 +206,9 @@ class RacingScreen:
                 return None
 
             if self.engine.is_over():
-                # Race Over Return button
-                if pygame.Rect(440, 480, 400, 48).collidepoint(pos):
-                    return "main_menu"
+                # Race Over Continue button
+                if pygame.Rect(440, 480, 400, 50).collidepoint(pos):
+                    return "race_complete"
                 return None
 
             # Top HUD action pills
@@ -597,4 +599,4 @@ class RacingScreen:
         # Buttons
         ret_rect = pygame.Rect(440, 480, 400, 50)
         D.draw_neu_raised(self.screen, ret_rect, 16, ACCENT_SOFT, BG_SHADOW_DARK, BG_LIGHT_HIGH)
-        D.draw_neu_text(self.screen, "RETURN TO MENU (ESC)", self.font_subhead, ACCENT_DEEP, ret_rect.center)
+        D.draw_neu_text(self.screen, "CONTINUE (ENTER / SPACE)", self.font_subhead, ACCENT_DEEP, ret_rect.center)
