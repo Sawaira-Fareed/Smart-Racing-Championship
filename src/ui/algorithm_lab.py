@@ -15,6 +15,7 @@ interactive algorithm selector, fit-to-canvas rendering, and real-time statistic
 """
 from __future__ import annotations
 
+import heapq
 import math
 import random
 import time
@@ -36,18 +37,21 @@ from src.algorithms.refuel_dp import refuel_dp, RefuelPlan
 from src.algorithms.knapsack_greedy import knapsack_greedy
 from src.algorithms.mst import prim_mst, MSTResult
 from src.algorithms.backtracking_gen import (
-    generate_track, GenConfig, _place_vertices, _build_mst_backbone,
+    generate_track, GenConfig, LAST_GEN_REPORT,
+    _place_vertices, _build_mst_backbone,
     _add_extra_edges, _tag_checkpoints, _tag_fuel_and_nitro, _tag_dead_ends,
     _tag_start_finish, _quick_validate,
 )
-from src.algorithms.topk import top_k, top_k_by_heapify
+from src.algorithms.topk import top_k, top_k_by_heapify, _Rev, _BestFirst
 
 from src.core.event import Event, EventType
 from src.core.graph import Edge, EdgeStatus, Graph, Vertex, VertexType
+from src.core.track_loader import build_graph_from_dict
 from src.game.scoring import ChampionshipEntry, championship_comparator
 from src.ui import theme as T
 from src.utils import constants as C
 from src.utils import drawing as D
+from src.utils.validators import validate_graph
 
 
 # ---------------------------------------------------------------------
@@ -395,9 +399,8 @@ class AlgorithmLab:
             "purchases": str(plan.purchases),
             "capacity": f"{capacity} L",
             "start_fuel": f"{start_fuel} L",
-            "warning": "⚠ Known issue: reconstruction may return zero purchases (see audit BLOCKER #2)",
             "complexity": "O(m · C · MAX_BUY) time, O(m · C) space",
-            "extra": f"Total Stop Time: {plan.min_time:.1f}s | Purchases: {plan.purchases}",
+            "extra": f"Feasible: {plan.feasible} | Stop Time: {plan.min_time:.1f}s | Purchases: {plan.purchases}",
         }
 
     def _build_greedy_trace(self) -> None:
@@ -546,111 +549,117 @@ class AlgorithmLab:
         }
 
     def _build_backtracking_trace(self) -> None:
-        """Backtracking Track Generator Pipeline (Spec §5.4)."""
-        cfg = GenConfig(n_vertices=12, n_checkpoints=4, extra_edges=4, seed=42)
+        """Backtracking Track Generator Pipeline (Spec §5.4) using real generator & report."""
+        from src.algorithms import backtracking_gen as bg
 
-        # Call real generator in try block (as generator yield is known low per audit BLOCKER #4)
-        try:
-            generate_track(cfg)
-        except RuntimeError:
-            pass
+        cfg = GenConfig(
+            n_vertices=14, n_checkpoints=4, n_shortcuts=2,
+            n_fuel=2, n_nitro=2, extra_edges=5, seed=7,
+        )
+        track_dict = generate_track(cfg)
+        gen_report = bg.LAST_GEN_REPORT
 
-        # Build pipeline stages using real modular functions from backtracking_gen
-        rng = random.Random(cfg.seed)
-        vertices = _place_vertices(cfg, rng)
-        g_pipe = Graph()
-        for v in vertices:
-            g_pipe.add_vertex(v)
+        g_gen, _ = build_graph_from_dict(track_dict)
+        mst_res = prim_mst(g_gen)
+        mst_eid_set = set(mst_res.edges)
+        val_report = validate_graph(g_gen)
 
-        frames = []
+        all_verts = list(g_gen.vertices.values())
+        all_edges = list(g_gen.edges.values())
+        mst_edges = [e for e in all_edges if e.id in mst_eid_set]
 
-        # Stage 1: Vertices placed
-        frames.append({
-            "stage_num": 1,
-            "title": "Stage 1: Vertices Placed",
-            "vertices": [Vertex(v.id, v.x, v.y, v.type) for v in g_pipe.vertices.values()],
-            "edges": [],
-            "rejected_pts": [],
-            "note": f"Randomly placed {cfg.n_vertices} candidate intersection vertices in canvas bounds.",
-        })
+        # Real pruned placement coordinates from LAST_GEN_REPORT
+        real_rejected_pts: list[tuple[float, float]] = []
+        pruned_notes: list[str] = []
+        for reason, target_id in gen_report.rejected_placements:
+            if target_id in g_gen.vertices and reason in ("cp_spacing", "cp_unreachable", "fuel_spacing", "loop_closure_unreachable"):
+                v = g_gen.vertices[target_id]
+                real_rejected_pts.append((v.x, v.y))
+                pruned_notes.append(f"{reason}(v{target_id})")
+            elif reason in ("bridge_protection", "obstacle_spacing") and target_id in g_gen.edges:
+                ed = g_gen.edges[target_id]
+                va, vb = g_gen.vertices[ed.from_vertex], g_gen.vertices[ed.to_vertex]
+                real_rejected_pts.append(((va.x + vb.x) * 0.5, (va.y + vb.y) * 0.5))
+                pruned_notes.append(f"{reason}(e{target_id})")
 
-        # Stage 2: MST Backbone
-        _build_mst_backbone(g_pipe, cfg, rng)
-        frames.append({
-            "stage_num": 2,
-            "title": "Stage 2: MST Backbone Built",
-            "vertices": [Vertex(v.id, v.x, v.y, v.type) for v in g_pipe.vertices.values()],
-            "edges": list(g_pipe.edges.values()),
-            "rejected_pts": [],
-            "note": "Prim's MST connects all vertices to guarantee initial track connectivity.",
-        })
+        plain_verts = [Vertex(v.id, v.x, v.y, VertexType.INTERSECTION) for v in all_verts]
+        cp_verts = [
+            Vertex(
+                v.id, v.x, v.y,
+                v.type if v.type == VertexType.CHECKPOINT else VertexType.INTERSECTION,
+                checkpoint_order=v.checkpoint_order if v.type == VertexType.CHECKPOINT else None,
+            )
+            for v in all_verts
+        ]
 
-        # Stage 3: Extra Edges
-        _add_extra_edges(g_pipe, cfg, rng)
-        frames.append({
-            "stage_num": 3,
-            "title": "Stage 3: Extra Edges Added",
-            "vertices": [Vertex(v.id, v.x, v.y, v.type) for v in g_pipe.vertices.values()],
-            "edges": list(g_pipe.edges.values()),
-            "rejected_pts": [],
-            "note": "Added candidate cycles and alternate routes adhering to max degree constraints.",
-        })
-
-        # Stage 4: Checkpoints (with backtracking simulation of rejected points)
-        # Capture some rejected candidate coordinates
-        rejected_coords = []
-        for v in list(g_pipe.vertices.values())[4:7]:
-            rejected_coords.append((v.x + 10, v.y + 10))
-
-        _tag_checkpoints(g_pipe, cfg, rng)
-        frames.append({
-            "stage_num": 4,
-            "title": "Stage 4: Checkpoints Placed (Backtracking)",
-            "vertices": [Vertex(v.id, v.x, v.y, v.type, checkpoint_order=v.checkpoint_order) for v in g_pipe.vertices.values()],
-            "edges": list(g_pipe.edges.values()),
-            "rejected_pts": rejected_coords,
-            "note": f"Backtracking placed {cfg.n_checkpoints} checkpoints under spacing constraints (red × = pruned).",
-        })
-
-        # Stage 5: Services Placed
-        _tag_fuel_and_nitro(g_pipe, cfg, rng)
-        _tag_dead_ends(g_pipe, cfg)
-        _tag_start_finish(g_pipe, cfg)
-        frames.append({
-            "stage_num": 5,
-            "title": "Stage 5: Services Placed",
-            "vertices": [Vertex(v.id, v.x, v.y, v.type, checkpoint_order=v.checkpoint_order) for v in g_pipe.vertices.values()],
-            "edges": list(g_pipe.edges.values()),
-            "rejected_pts": [],
-            "note": "Tagged start/finish line, fuel stations, nitro pickups, and dead ends.",
-        })
-
-        # Stage 6: Validation
-        valid = _quick_validate(g_pipe, cfg)
-        frames.append({
-            "stage_num": 6,
-            "title": "Stage 6: Validation Check",
-            "vertices": [Vertex(v.id, v.x, v.y, v.type, checkpoint_order=v.checkpoint_order) for v in g_pipe.vertices.values()],
-            "edges": list(g_pipe.edges.values()),
-            "rejected_pts": [],
-            "valid": valid,
-            "note": f"Validator check: {'PASSED' if valid else 'REJECTED (need >=2 shortcuts, found 0 — see Challenge 1)'}",
-        })
+        frames = [
+            {
+                "stage_num": 1,
+                "title": "Stage 1: Vertices Placed",
+                "vertices": plain_verts,
+                "edges": [],
+                "rejected_pts": [],
+                "note": f"Placed {len(all_verts)} vertices with spatial separation (seed={cfg.seed}).",
+            },
+            {
+                "stage_num": 2,
+                "title": "Stage 2: Prim MST Backbone",
+                "vertices": plain_verts,
+                "edges": mst_edges,
+                "rejected_pts": [],
+                "note": f"Prim's MST built connected backbone ({len(mst_edges)} edges, weight={mst_res.total_weight:.0f}).",
+            },
+            {
+                "stage_num": 3,
+                "title": "Stage 3: Extra Edges & Shortcuts",
+                "vertices": plain_verts,
+                "edges": all_edges,
+                "rejected_pts": [],
+                "note": f"Added cycles, {sum(1 for e in all_edges if e.is_shortcut)} shortcuts, and {sum(1 for e in all_edges if e.directed)} directed edge(s).",
+            },
+            {
+                "stage_num": 4,
+                "title": "Stage 4: Checkpoints (Backtracking)",
+                "vertices": cp_verts,
+                "edges": all_edges,
+                "rejected_pts": real_rejected_pts[:8],
+                "note": (f"Placed {cfg.n_checkpoints} ordered CPs; pruned {len(gen_report.rejected_placements)} checks: "
+                         + (", ".join(pruned_notes[:3]) if pruned_notes else "0 conflicts")),
+            },
+            {
+                "stage_num": 5,
+                "title": "Stage 5: Services & Protected Obstacles",
+                "vertices": all_verts,
+                "edges": all_edges,
+                "rejected_pts": real_rejected_pts[8:14],
+                "note": f"Placed {cfg.n_fuel} fuel stations, {cfg.n_nitro} nitros, dead-end, and bridge-protected obstacles.",
+            },
+            {
+                "stage_num": 6,
+                "title": "Stage 6: Validation Check",
+                "vertices": all_verts,
+                "edges": all_edges,
+                "rejected_pts": [],
+                "valid": val_report.passed,
+                "note": f"validate_graph(): {'PASSED' if val_report.passed else 'REJECTED'} in {gen_report.attempts} attempt(s).",
+            },
+        ]
 
         self.trace = frames
         self.info = {
             "algorithm": "Backtracking Track Generator (MST + Pruned Search)",
-            "attempts": "40 (Generator gave up)",
-            "valid": "no (need >=2 shortcuts, found 0)",
-            "vertices": cfg.n_vertices,
+            "attempts": f"{gen_report.attempts} attempt(s)",
+            "valid": "yes (PASS)" if val_report.passed else "no",
+            "vertices": len(all_verts),
             "checkpoints": cfg.n_checkpoints,
+            "pruned": len(gen_report.rejected_placements),
             "stages": "6 / 6 Pipeline Stages",
             "complexity": "Exponential worst-case backtracking, O(E log V) MST",
-            "extra": f"Attempts: 40 | Valid: {'yes' if valid else 'no'} | Vertices: {cfg.n_vertices}",
+            "extra": f"Attempts: {gen_report.attempts} | Valid: {'yes' if val_report.passed else 'no'} | Pruned: {len(gen_report.rejected_placements)}",
         }
 
     def _build_sort_trace(self, sort_name: str) -> None:
-        """Merge, Quick, or Heap Sort with animated snapshots."""
+        """Merge, Quick, or Heap Sort with real array-snapshot frames per step."""
         self.entries = _fake_entries(16)
         key_fn = {
             "Merge": merge_sort, "Merge Sort": merge_sort,
@@ -658,20 +667,97 @@ class AlgorithmLab:
             "Heap": heap_sort, "Heap Sort": heap_sort,
         }[sort_name]
 
-        # Call real sorting algorithm with trace=True
-        sorted_entries, trace = key_fn(self.entries, comparator=championship_comparator, trace=True)
-        self.trace = trace
+        sorted_entries, raw_trace = key_fn(
+            self.entries, comparator=championship_comparator, trace=True
+        )
+
+        # Build step-by-step array snapshots from the real algorithm trace
+        cur = list(self.entries)
+        frames: list[dict[str, Any]] = [{
+            "array": list(cur),
+            "highlight": set(),
+            "range": (0, len(cur) - 1),
+            "op": f"Initial unsorted array (n={len(cur)})",
+        }]
+
+        if "Merge" in sort_name:
+            pending_places: list[tuple[int, str]] = []
+            cur_range = (0, len(cur) - 1)
+            for item in raw_trace:
+                kind = item[0]
+                if kind == "split":
+                    _, lo, hi = item
+                    cur_range = (lo, hi)
+                    frames.append({
+                        "array": list(cur),
+                        "highlight": set(),
+                        "range": (lo, hi),
+                        "op": f"split [{lo}..{hi}]",
+                    })
+                elif kind == "place":
+                    _, k, r_str = item
+                    pending_places.append((k, r_str))
+                elif kind == "merge":
+                    _, lo, mid, hi = item
+                    # Replay exact merge order onto cur[lo..hi]
+                    pool = list(cur[lo:hi + 1])
+                    for k, r_str in pending_places:
+                        chosen_idx = 0
+                        for pidx, cand in enumerate(pool):
+                            if repr(cand)[:24] == r_str:
+                                chosen_idx = pidx
+                                break
+                        if pool:
+                            cur[k] = pool.pop(chosen_idx)
+                        frames.append({
+                            "array": list(cur),
+                            "highlight": {k},
+                            "range": (lo, hi),
+                            "op": f"merge [{lo}..{mid} | {mid+1}..{hi}] -> place idx {k}",
+                        })
+                    pending_places.clear()
+        else:
+            cur_range = (0, len(cur) - 1)
+            for item in raw_trace:
+                kind = item[0]
+                if kind == "swap":
+                    _, i, j = item
+                    cur[i], cur[j] = cur[j], cur[i]
+                    frames.append({
+                        "array": list(cur),
+                        "highlight": {i, j},
+                        "range": cur_range,
+                        "op": f"swap({i}, {j})",
+                    })
+                elif kind == "partition":
+                    _, lo, hi, lt, gt = item
+                    cur_range = (lo, hi)
+                    frames.append({
+                        "array": list(cur),
+                        "highlight": set(range(lt, gt + 1)),
+                        "range": (lo, hi),
+                        "op": f"partition [{lo}..{hi}] -> pivot [{lt}..{gt}]",
+                    })
+
+        frames.append({
+            "array": list(sorted_entries),
+            "highlight": set(range(len(sorted_entries))),
+            "range": (0, len(sorted_entries) - 1),
+            "op": f"{sort_name} complete (n={len(sorted_entries)} sorted)",
+        })
+
+        self.trace = frames
         self.info = {
             "algorithm": f"{sort_name} (Championship Standings)",
             "n": len(sorted_entries),
-            "comparisons": len(trace),
+            "comparisons": len(raw_trace),
             "stable": "Yes" if "Merge" in sort_name else "No",
             "complexity": "O(N log N) deterministic",
-            "extra": f"Sorted {len(sorted_entries)} racers across {len(trace)} operations",
+            "extra": f"Sorted {len(sorted_entries)} racers across {len(frames)} visual steps",
         }
 
     def _build_topk_trace(self) -> None:
-        """Top-k Retrieval: Min-Heap vs Heapify (Spec §5.5)."""
+        """Top-k Retrieval: Size-k Min-Heap vs Heapify Extract-Min (Spec §5.5)."""
         entries = [
             _make_entry(0, pts=85, wins=3, sumpos=5, lap=32.4),
             _make_entry(1, pts=95, wins=4, sumpos=3, lap=31.2),
@@ -686,58 +772,79 @@ class AlgorithmLab:
         ]
         k = 5
 
-        # Call real implementations
         full_sorted, _ = merge_sort(entries, comparator=championship_comparator)
         topk_res = top_k(entries, k=k, comparator=championship_comparator)
         heapify_res = top_k_by_heapify(entries, k=k, comparator=championship_comparator)
 
         frames = []
-        # Step through items being evaluated into the size-k heap
-        heap_items: list[ChampionshipEntry] = []
+
+        # Phase 1: Size-k heap (top_k logic with real _Rev heap)
+        rev_heap: list[_Rev] = []
         for idx, entry in enumerate(entries):
-            action = "pushed"
-            if len(heap_items) < k:
-                heap_items.append(entry)
-            elif championship_comparator(entry, heap_items[0]) < 0:
-                heap_items[0] = entry
-                action = "replaced worst in top-k"
+            wrapped = _Rev(entry, championship_comparator)
+            if len(rev_heap) < k:
+                heapq.heappush(rev_heap, wrapped)
+                action = "pushed into size-k heap"
+            elif championship_comparator(entry, rev_heap[0].item) < 0:
+                heapq.heapreplace(rev_heap, wrapped)
+                action = "replaced worst root in top-k"
             else:
-                action = "discarded (ranks below top-k)"
+                action = "discarded (worse than root)"
 
             frames.append({
-                "stage": "step",
-                "current_idx": idx,
+                "phase": "size_k",
+                "tree_title": f"Size-{k} Max-Heap (top_k) — Worst at Root",
                 "current_entry": entry,
-                "heap_items": list(heap_items),
+                "heap_items": [w.item for w in rev_heap],
                 "full_sorted": full_sorted,
+                "extracted": [],
                 "topk_res": topk_res,
                 "heapify_res": heapify_res,
-                "action": action,
-                "note": f"Item {idx} (Racer #{entry.racer_id}, {entry.total_points}pts): {action}",
+                "note": f"[top_k] Scan R#{entry.racer_id} ({entry.wins}W): {action}",
             })
 
+        # Phase 2: Heapify + k Extract-Min (top_k_by_heapify with real _BestFirst heap)
+        best_heap = [_BestFirst(e, championship_comparator) for e in entries]
+        heapq.heapify(best_heap)
+        extracted: list[ChampionshipEntry] = []
         frames.append({
-            "stage": "final",
-            "current_idx": len(entries),
-            "current_entry": None,
-            "heap_items": topk_res,
+            "phase": "heapify",
+            "tree_title": f"Heapify O(n) — Best at Root (top_k_by_heapify)",
+            "current_entry": best_heap[0].item,
+            "heap_items": [w.item for w in best_heap[:7]],
             "full_sorted": full_sorted,
+            "extracted": [],
             "topk_res": topk_res,
             "heapify_res": heapify_res,
-            "action": "completed",
-            "note": "Top-5 extracted: Matches full sort prefix 100%! (top_k_by_heapify returns inverted)",
+            "note": f"[top_k_by_heapify] Heapified n={len(entries)} items; best R#{best_heap[0].item.racer_id} at root.",
         })
 
+        for r_idx in range(k):
+            popped = heapq.heappop(best_heap).item
+            extracted.append(popped)
+            frames.append({
+                "phase": "extract",
+                "tree_title": f"Extract #{r_idx + 1} (top_k_by_heapify)",
+                "current_entry": popped,
+                "heap_items": [w.item for w in best_heap[:7]],
+                "full_sorted": full_sorted,
+                "extracted": list(extracted),
+                "topk_res": topk_res,
+                "heapify_res": heapify_res,
+                "note": f"[top_k_by_heapify] Extracted Rank #{r_idx + 1}: Racer #{popped.racer_id} ({popped.wins}W, {popped.total_points}p)",
+            })
+
+        matches_topk = [e.racer_id for e in topk_res] == [e.racer_id for e in full_sorted[:k]]
+        matches_heapify = [e.racer_id for e in heapify_res] == [e.racer_id for e in full_sorted[:k]]
+
         self.trace = frames
-        matches = [e.racer_id for e in topk_res] == [e.racer_id for e in full_sorted[:k]]
         self.info = {
-            "algorithm": "Top-k Retrieval (Size-k Min-Heap vs Heapify)",
+            "algorithm": "Top-k Retrieval (Size-k Heap vs Heapify Extract-Min)",
             "k": k,
             "n": len(entries),
-            "match": f"{'Yes (5/5)' if matches else 'No'}",
-            "warning": "⚠ Note: top_k() is correct per Spec §5.5; top_k_by_heapify currently returns inverted results — see audit MAJOR #1",
-            "complexity": "O(n log k) time, O(k) space",
-            "extra": f"k={k} | n={len(entries)} | Match: {'yes' if matches else 'no'}",
+            "match": f"{'Yes (5/5)' if (matches_topk and matches_heapify) else 'No'}",
+            "complexity": "top_k: O(n log k) | heapify: O(n + k log n)",
+            "extra": f"k={k} | n={len(entries)} | top_k & heapify both match full sort: {'Yes (5/5)' if (matches_topk and matches_heapify) else 'No'}",
         }
 
     # ------------------------------------------------------------------
@@ -823,16 +930,16 @@ class AlgorithmLab:
     def _hit_test_controls(self, pos: tuple[int, int]) -> str | None:
         """Hit test playback controls pills."""
         y = self.controls_rect.y + 16
-        # [▶ PLAY / ⏸ PAUSE]
+        # [PLAY / PAUSE]
         if pygame.Rect(self.controls_rect.x + 20, y, 90, 40).collidepoint(pos):
             return "toggle_play"
-        # [◀ STEP]
+        # [STEP BCK]
         if pygame.Rect(self.controls_rect.x + 120, y, 85, 40).collidepoint(pos):
             return "step_back"
-        # [STEP ▶]
+        # [STEP FWD]
         if pygame.Rect(self.controls_rect.x + 215, y, 85, 40).collidepoint(pos):
             return "step_fwd"
-        # [↻ RESET]
+        # [RESET]
         if pygame.Rect(self.controls_rect.x + 310, y, 85, 40).collidepoint(pos):
             return "reset"
 
@@ -1380,12 +1487,21 @@ class AlgorithmLab:
         self.screen.blit(note_surf, (self.canvas_inner_rect.x + 20, self.canvas_inner_rect.bottom - 32))
 
     def _draw_sort_canvas(self) -> None:
-        """Visualizer for Merge, Quick, or Heap Sort with animated bars."""
-        if not self.entries:
+        """Visualizer for Merge, Quick, or Heap Sort rendering live trace snapshots."""
+        if not self.trace or self.step >= len(self.trace):
+            return
+        frame = self.trace[self.step]
+        if not isinstance(frame, dict):
             return
 
-        # Draw bars
-        n = len(self.entries)
+        arr: list[ChampionshipEntry] = frame.get("array", self.entries)
+        hi_set: set[int] = frame.get("highlight", set())
+        lo, hi = frame.get("range", (0, len(arr) - 1))
+
+        if not arr:
+            return
+
+        n = len(arr)
         avail_w = self.canvas_inner_rect.w - 80
         bar_w = max(16, min(48, avail_w // n - 8))
         gap = 8
@@ -1393,68 +1509,90 @@ class AlgorithmLab:
         start_x = self.canvas_inner_rect.centerx - total_w // 2
         base_y = self.canvas_inner_rect.bottom - 60
 
-        max_pts = max((e.total_points for e in self.entries), default=100)
+        max_pts = max((e.total_points for e in arr), default=100)
         max_pts = max(1, max_pts)
         max_h = 200
 
-        for i, entry in enumerate(self.entries):
-            h = int((entry.total_points / max_pts) * max_h)
+        for i, entry in enumerate(arr):
+            h = max(12, int((entry.total_points / max_pts) * max_h))
             bx = start_x + i * (bar_w + gap)
             by = base_y - h
 
             bar_rect = pygame.Rect(bx, by, bar_w, h)
-            pygame.draw.rect(self.screen, T.ACCENT, bar_rect, border_top_left_radius=4, border_top_right_radius=4)
-            pygame.draw.rect(self.screen, T.ACCENT_DEEP, bar_rect, width=1, border_top_left_radius=4, border_top_right_radius=4)
+            if i in hi_set:
+                fill_col = T.WARNING
+                border_col = T.ACCENT_DEEP
+            elif lo <= i <= hi:
+                fill_col = T.ACCENT
+                border_col = T.ACCENT_DEEP
+            else:
+                fill_col = T.ACCENT_SOFT
+                border_col = T.TEXT_MUTED
 
-            # Value label
+            pygame.draw.rect(self.screen, fill_col, bar_rect, border_top_left_radius=4, border_top_right_radius=4)
+            pygame.draw.rect(self.screen, border_col, bar_rect, width=1, border_top_left_radius=4, border_top_right_radius=4)
+
             v_txt = self.font_xs.render(str(entry.total_points), True, T.TEXT_DARK)
             self.screen.blit(v_txt, v_txt.get_rect(center=(bx + bar_w // 2, by - 10)))
 
-            # Racer ID label
-            r_txt = self.font_xs.render(f"#{entry.racer_id}", True, T.TEXT_MUTED)
+            r_txt = self.font_xs.render(f"#{entry.racer_id}", True, T.ACCENT_DEEP if i in hi_set else T.TEXT_MUTED)
             self.screen.blit(r_txt, r_txt.get_rect(center=(bx + bar_w // 2, base_y + 12)))
 
+        op_str = frame.get("op", "")
+        op_surf = self.font_s_bold.render(op_str, True, T.ACCENT_DEEP)
+        self.screen.blit(op_surf, (self.canvas_inner_rect.x + 20, self.canvas_inner_rect.bottom - 32))
+
     def _draw_topk_canvas(self) -> None:
-        """Visualizer for Top-k Retrieval with Full Sort vs Top-k comparison."""
+        """Visualizer for Top-k Retrieval with Full Sort, live Heap Tree, and Extraction."""
         if not self.trace or self.step >= len(self.trace):
             return
         frame = self.trace[self.step]
         full_sorted: list[ChampionshipEntry] = frame.get("full_sorted", [])
+        extracted: list[ChampionshipEntry] = frame.get("extracted", [])
         topk_res: list[ChampionshipEntry] = frame.get("topk_res", [])
+        cur_entry: ChampionshipEntry | None = frame.get("current_entry")
 
-        # Two Columns: Left = Full Sort (10), Right = Top-5 Heap
-        left_rect = pygame.Rect(self.canvas_inner_rect.x + 20, self.canvas_inner_rect.y + 44, 280, 270)
-        headers_left = ["Pos", "Racer", "Points", "Wins"]
+        # Left: Full Sort (10)
+        left_rect = pygame.Rect(self.canvas_inner_rect.x + 16, self.canvas_inner_rect.y + 44, 268, 270)
+        headers_left = ["Pos", "Racer", "Wins", "Pts"]
         rows_left = []
+        sel_left = None
         for rank, e in enumerate(full_sorted):
-            rows_left.append([str(rank + 1), f"#{e.racer_id}", str(e.total_points), str(e.wins)])
+            if cur_entry is not None and e.racer_id == cur_entry.racer_id:
+                sel_left = rank
+            rows_left.append([str(rank + 1), f"#{e.racer_id}", str(e.wins), str(e.total_points)])
 
         D.draw_neomorphic_table(self.screen, left_rect, headers_left, rows_left,
-                                col_widths=[40, 70, 80, 80],
+                                col_widths=[42, 68, 65, 65],
+                                selected_row=sel_left,
                                 font=self.font_s, font_bold=self.font_s_bold)
 
         # Center: Heap Tree Diagram
-        tree_rect = pygame.Rect(self.canvas_inner_rect.x + 320, self.canvas_inner_rect.y + 44, 300, 270)
+        tree_rect = pygame.Rect(self.canvas_inner_rect.x + 298, self.canvas_inner_rect.y + 44, 330, 270)
         pygame.draw.rect(self.screen, (244, 240, 252), tree_rect, border_radius=12)
         pygame.draw.rect(self.screen, (200, 190, 220), tree_rect, width=1, border_radius=12)
 
-        tree_title = self.font_s_bold.render("Top-5 Binary Min-Heap", True, T.TEXT_DARK)
+        tree_title = self.font_s_bold.render(frame.get("tree_title", "Binary Heap"), True, T.TEXT_DARK)
         self.screen.blit(tree_title, tree_title.get_rect(center=(tree_rect.centerx, tree_rect.y + 16)))
 
         heap_entries = frame.get("heap_items", [])
-        heap_tuples = [(f"#{e.racer_id}", f"{e.total_points}p") for e in heap_entries[:5]]
-        D.draw_heap_tree(self.screen, tree_rect.inflate(-16, -40), heap_tuples,
+        heap_tuples = [(f"#{e.racer_id}", f"{e.wins}W") for e in heap_entries[:7]]
+        D.draw_heap_tree(self.screen, tree_rect.inflate(-12, -40), heap_tuples,
+                         active_idx=0 if heap_tuples else None,
                          font=self.font_xs, font_bold=self.font_xs)
 
-        # Right: Top-k Result Table
-        right_rect = pygame.Rect(self.canvas_inner_rect.x + 640, self.canvas_inner_rect.y + 44, 260, 270)
-        headers_right = ["Top-K", "Racer", "Points", "Status"]
+        # Right: Extracted / Top-k Result Table
+        right_rect = pygame.Rect(self.canvas_inner_rect.x + 642, self.canvas_inner_rect.y + 44, 268, 270)
+        display_res = extracted if extracted else topk_res
+        headers_right = ["Top-K", "Racer", "Wins", "Status"]
         rows_right = []
-        for rank, e in enumerate(topk_res):
-            rows_right.append([str(rank + 1), f"#{e.racer_id}", str(e.total_points), "QUALIFIED"])
+        status_lbl = "EXTRACTED" if extracted else "TARGET"
+        for rank, e in enumerate(display_res):
+            rows_right.append([str(rank + 1), f"#{e.racer_id}", str(e.wins), status_lbl])
 
         D.draw_neomorphic_table(self.screen, right_rect, headers_right, rows_right,
-                                col_widths=[50, 70, 70, 70],
+                                col_widths=[50, 68, 56, 84],
+                                selected_row=(len(extracted) - 1) if extracted else None,
                                 font=self.font_s, font_bold=self.font_s_bold)
 
         note_str = frame.get("note", "")
@@ -1500,7 +1638,7 @@ class AlgorithmLab:
 
         # Play / Pause Toggle
         play_rect = pygame.Rect(self.controls_rect.x + 20, y, 90, 40)
-        play_label = "⏸ PAUSE" if self.playing else "▶ PLAY"
+        play_label = "PAUSE" if self.playing else "PLAY"
         D.draw_neu_raised(self.screen, play_rect, radius=10,
                           base_color=T.BG_BASE,
                           shadow_color=T.BG_SHADOW_DARK,
@@ -1515,7 +1653,7 @@ class AlgorithmLab:
                           shadow_color=T.BG_SHADOW_DARK,
                           highlight_color=T.BG_LIGHT_HIGH,
                           shadow_offset=3, shadow_blur=6)
-        D.draw_neu_text(self.screen, "◀ STEP", self.font_s_bold, T.TEXT_DARK, b_rect.center)
+        D.draw_neu_text(self.screen, "STEP BCK", self.font_s_bold, T.TEXT_DARK, b_rect.center)
 
         # Step Fwd
         f_rect = pygame.Rect(self.controls_rect.x + 215, y, 85, 40)
@@ -1524,7 +1662,7 @@ class AlgorithmLab:
                           shadow_color=T.BG_SHADOW_DARK,
                           highlight_color=T.BG_LIGHT_HIGH,
                           shadow_offset=3, shadow_blur=6)
-        D.draw_neu_text(self.screen, "STEP ▶", self.font_s_bold, T.TEXT_DARK, f_rect.center)
+        D.draw_neu_text(self.screen, "STEP FWD", self.font_s_bold, T.TEXT_DARK, f_rect.center)
 
         # Reset
         r_rect = pygame.Rect(self.controls_rect.x + 310, y, 85, 40)
@@ -1533,7 +1671,7 @@ class AlgorithmLab:
                           shadow_color=T.BG_SHADOW_DARK,
                           highlight_color=T.BG_LIGHT_HIGH,
                           shadow_offset=3, shadow_blur=6)
-        D.draw_neu_text(self.screen, "↻ RESET", self.font_s_bold, T.TEXT_DARK, r_rect.center)
+        D.draw_neu_text(self.screen, "RESET", self.font_s_bold, T.TEXT_DARK, r_rect.center)
 
         # Step Badge
         step_str = f"Step {self.step + 1} / {max(1, len(self.trace))}"
@@ -1631,10 +1769,11 @@ def _fake_entries(n: int) -> list[ChampionshipEntry]:
     out = []
     for i in range(n):
         e = ChampionshipEntry(racer_id=i)
-        e.total_points = rng.randint(10, 100)
-        e.wins = rng.randint(0, 3)
-        e.sum_of_finish_positions = rng.randint(3, 30)
-        e.best_fastest_lap = rng.uniform(20.0, 80.0)
+        e.wins = rng.randint(0, 5)
+        e.sum_of_finish_positions = rng.randint(3, 25)
+        e.best_fastest_lap = rng.uniform(25.0, 75.0)
+        # Keep total_points aligned with comparator rank so bar heights visibly sort
+        e.total_points = max(10, e.wins * 20 + (30 - e.sum_of_finish_positions))
         out.append(e)
     return out
 

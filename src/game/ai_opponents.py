@@ -2,25 +2,29 @@
 Three deterministic AI opponents (Section 4.4).
 
 Strategy 1 — FIXED_MAIN
-    Follow the fixed main route (Balanced preset). Route recalculation
-    inside RaceEngine handles blocked edges.
+    Precomputes and follows a fixed main checkpoint-ordered route ("balanced").
+    If an edge on its fixed route becomes BLOCKED, computes a deterministic
+    detour around the blockage to rejoin the fixed route (or waits if none).
+    Refuels at the first eligible active station when fuel < 25%.
 
 Strategy 2 — SHORTCUT_PREFER
-    Prefer "speed" preset, which rewards time — shortcuts win on time.
+    Actively prefers open, legal shortcuts (is_shortcut=True) along each leg;
+    falls back to the main ("speed") route whenever a shortcut is BLOCKED;
+    refuels when fuel < 25%.
 
 Strategy 3 — SHORTEST_DISTANCE
-    Uses the same route planner, but with a distance-emphasising preset.
-    (See engine_preset_for — the full distance-only override is a
-    documented simplification in the report.)
+    Dynamically computes minimum total distance route ("shortest_distance":
+    w_d=1.0, others 0.0), recomputing immediately when blocked; refuels at the
+    nearest reachable active station when fuel < 25%.
 
-All three share:
-    * the same nitro-firing rule
-    * the same refuel threshold
-    * the same rules as the human
+All three share deterministic nitro and refuel rules.
 """
 from __future__ import annotations
 
-from src.core.graph import VertexType
+from typing import Optional
+
+from src.algorithms.dijkstra import dijkstra, dijkstra_multi_leg
+from src.core.graph import Graph, VertexType
 from src.core.racer import (
     Racer, STRATEGY_FIXED_MAIN, STRATEGY_SHORTCUT_PREFER,
     STRATEGY_SHORTEST_DISTANCE, STRATEGY_HUMAN,
@@ -32,7 +36,7 @@ from src.utils import constants as C
 STRATEGY_PRESET = {
     STRATEGY_FIXED_MAIN:        "balanced",
     STRATEGY_SHORTCUT_PREFER:   "speed",
-    STRATEGY_SHORTEST_DISTANCE: "balanced",
+    STRATEGY_SHORTEST_DISTANCE: "shortest_distance",
 }
 
 
@@ -84,6 +88,163 @@ def should_refuel(racer: Racer, engine, station_vertex_id: int) -> bool:
 # ---------------------------------------------------------------------
 def engine_preset_for(racer: Racer) -> str:
     return STRATEGY_PRESET.get(racer.strategy_type, "balanced")
+
+
+# ---------------------------------------------------------------------
+# Strategy-specific deterministic route planners
+# ---------------------------------------------------------------------
+def compute_fixed_main_route(graph: Graph, start_vertex: int,
+                             waypoints: list[int]) -> list[int]:
+    """Precompute the fixed main 1-lap route using balanced preset."""
+    res = dijkstra_multi_leg(graph, start_vertex, waypoints, preset="balanced")
+    return list(res.full_path) if res.feasible else []
+
+
+def plan_route_for_racer(
+    racer: Racer,
+    graph: Graph,
+    waypoints: list[int],
+    default_preset: str = "balanced",
+    fixed_main_route: Optional[list[int]] = None,
+    avoid_vertex: Optional[int] = None,
+) -> tuple[list[int], float]:
+    """Return (path, estimated_cost) using the racer's exact strategy."""
+    if not waypoints:
+        return [racer.current_vertex], 0.0
+
+    strat = racer.strategy_type
+
+    if strat == STRATEGY_FIXED_MAIN and fixed_main_route:
+        route = _follow_fixed_or_detour(
+            graph, racer.current_vertex, waypoints, fixed_main_route
+        )
+        if route is not None:
+            return route, 0.0
+
+    if strat == STRATEGY_SHORTCUT_PREFER:
+        return _plan_shortcut_prefer(
+            graph, racer.current_vertex, waypoints, avoid_vertex=avoid_vertex
+        )
+
+    preset = default_preset if strat == STRATEGY_HUMAN else engine_preset_for(racer)
+    res = dijkstra_multi_leg(graph, racer.current_vertex, waypoints, preset=preset)
+    if not res.feasible or len(res.full_path) < 2:
+        return [], float("inf")
+    return res.full_path, res.total_cost
+
+
+def _follow_fixed_or_detour(
+    graph: Graph,
+    current_v: int,
+    waypoints: list[int],
+    fixed_main_route: list[int],
+) -> Optional[list[int]]:
+    """Follow fixed_main_route segment unless an edge is blocked, then detour."""
+    # Find suffix of fixed_main_route matching current_v and remaining waypoints
+    target_cp = waypoints[0]
+    if current_v not in fixed_main_route or target_cp not in fixed_main_route:
+        return None
+
+    # Locate earliest index of current_v whose suffix reaches waypoints in order
+    start_idx = fixed_main_route.index(current_v)
+    suffix = fixed_main_route[start_idx:]
+    if not _contains_in_order(suffix, waypoints):
+        return None
+
+    # Check if the immediate suffix edge is open; if blocked, detour around it
+    # to the earliest subsequent vertex on suffix that is reachable.
+    if len(suffix) < 2:
+        return None
+
+    out_path = [suffix[0]]
+    i = 0
+    while i < len(suffix) - 1:
+        u = suffix[i]
+        v = suffix[i + 1]
+        edge = graph.get_edge_between(u, v)
+        if edge is not None and edge.is_passable():
+            out_path.append(v)
+            i += 1
+        else:
+            # Detour deterministically to the earliest reachable rejoin vertex
+            rejoined = False
+            for j in range(i + 1, len(suffix)):
+                cand_rejoin = suffix[j]
+                detour = dijkstra(graph, u, cand_rejoin, preset="balanced")
+                if detour.cost < float("inf") and len(detour.path) >= 2:
+                    out_path.extend(detour.path[1:])
+                    i = j
+                    rejoined = True
+                    break
+            if not rejoined:
+                return [], float("inf") if False else None
+    return out_path if len(out_path) >= 2 else None
+
+
+def _contains_in_order(seq: list[int], targets: list[int]) -> bool:
+    it = iter(seq)
+    return all(t in it for t in targets)
+
+
+def _plan_shortcut_prefer(
+    graph: Graph,
+    start: int,
+    waypoints: list[int],
+    avoid_vertex: Optional[int] = None,
+) -> tuple[list[int], float]:
+    """Leg-by-leg speed routing that actively takes open incident shortcuts."""
+    full_path: list[int] = []
+    total_cost = 0.0
+    cur = start
+
+    for leg_idx, w in enumerate(waypoints):
+        if cur == w:
+            if not full_path:
+                full_path.append(cur)
+            continue
+
+        chosen_leg: Optional[list[int]] = None
+        chosen_cost = float("inf")
+
+        # Check open, legal shortcut edges directly accessible from cur
+        sc_candidates = []
+        for nb, eid in graph.neighbors(cur):
+            if leg_idx == 0 and avoid_vertex is not None and nb == avoid_vertex:
+                continue
+            edge = graph.edges[eid]
+            if edge.is_shortcut and edge.is_passable():
+                sc_candidates.append((nb, edge))
+        # Deterministic ordering by edge id
+        sc_candidates.sort(key=lambda item: item[1].id)
+
+        for nb, sc_edge in sc_candidates:
+            if nb == w:
+                chosen_leg = [cur, nb]
+                chosen_cost = sc_edge.base_time
+                break
+            tail = dijkstra(graph, nb, w, preset="speed")
+            if tail.cost < float("inf") and tail.path and cur not in tail.path:
+                chosen_leg = [cur] + tail.path
+                chosen_cost = tail.cost
+                break
+
+        if chosen_leg is None:
+            main_leg = dijkstra(graph, cur, w, preset="speed")
+            if main_leg.cost == float("inf") or not main_leg.path:
+                return [], float("inf")
+            chosen_leg = main_leg.path
+            chosen_cost = main_leg.cost
+
+        if full_path and chosen_leg:
+            full_path.extend(chosen_leg[1:])
+        else:
+            full_path.extend(chosen_leg)
+        total_cost += chosen_cost
+        cur = w
+
+    if len(full_path) < 2:
+        return [], float("inf")
+    return full_path, total_cost
 
 
 # ---------------------------------------------------------------------
