@@ -1,0 +1,6 @@
+n,insert_mean_ms,insert_stddev_ms,extract_mean_ms,extract_stddev_ms,insert_ops,extract_ops,notes
+100,0.0728,0.0047,0.1293,0.0099,100,100,sift ops not instrumented
+500,0.5116,0.2026,1.531,1.3072,500,500,sift ops not instrumented
+1000,1.2821,0.6291,2.1549,0.7376,1000,1000,sift ops not instrumented
+5000,6.878,0.5758,10.4773,2.0767,5000,5000,sift ops not instrumented
+10000,12.9755,2.8746,25.7389,2.0155,10000,10000,sift ops not instrumented

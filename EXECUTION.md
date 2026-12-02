@@ -64,14 +64,20 @@ Track Explorer
   Shift + Click       Set target
   TAB                 Cycle preset (Balanced / Speed / Economy / Safety)
   SPACE               Recompute all algorithms
+  Plan Resources      Open DP + Greedy nitro/refuel recommendation modal
   ESC                 Back to Main Menu
 
 Racing
-  N           Fire nitro (human)
+  SPACE       Fire nitro (human)
+  R           Refuel / skip station pause
+  S           Toggle shortcut route preference
+  F           Detour to nearest active fuel station (or cancel detour)
   [ / ]       Decrease / increase sim speed (0.5x .. 8x)
   P           Pause
-  R           Restart race
   ESC         Abandon, back to Main Menu
+  Refuel flow: Auto-refuel on station arrival (up to 40 units, capped at
+               MAX_FUEL, 2.0s pit-stop pause with AI parity; human can
+               also trigger/skip pause with R).
 
 Algorithm Lab
   TAB         Next algorithm (BFS / DFS / Dijkstra / A* / Merge / Quick / Heap / EventHeap)
@@ -113,11 +119,11 @@ python tests\test_dijkstra_astar.py
 python tests\test_dp_greedy.py
 python tests\test_sorting.py
 
-Expected: "ALL PASSED (0 failures)" for each. Total 50 tests.
-
 If pytest is installed, you can also run:
 
 pytest tests\ -v
+
+Expected: 123 baseline tests + integration tests pass (0 failures).
 
 ---
 
@@ -148,8 +154,7 @@ python experiments\exp5_sorting.py
 Expected: each prints a summary table and ends with
 "Wrote experiments\results\expN_*.csv".
 
-exp4 will show 5/6 pass if the backtracking row is still strict; that is
-documented as a known limitation, not a bug.
+exp4 prints 9/9 passing correctness rows plus heap timing rows (exp4_heap_timing.csv).
 
 ---
 
@@ -162,7 +167,8 @@ python experiments\challenge3_live_topk.py
 Expected highlights:
 
 Challenge 1: prints "Invalid candidate validation result: REJECTED" with
-             concrete reasons (missing shortcuts, unreachable checkpoint).
+             concrete reasons (missing shortcuts, unreachable checkpoint),
+             and 60/60 (100%) generated seeds accepted by validator.
 
 Challenge 2: Part A finds >=1 divergent pair where presets pick different
              routes. Part B shows a weight sweep where the chosen route
@@ -181,9 +187,10 @@ If you want new generated circuits (or to see Challenge 1 in action):
 
 python tools\generate_circuits.py
 
-Note: the current generator has low yield on strict validation — it may
-fail after 100 seeds and print "No valid seed found". This is a documented
-limitation. The shipped circuits 1-3 are hand-authored and validated.
+The generator achieves 60/60 (100%) valid yield on Challenge 1 seeds, and the
+shipped circuits 1-3 are hand-authored and validated for deterministic gameplay.
+Human controls are complete (SPACE=nitro, R=skip pause/refuel, S=shortcut
+toggle, F=detour to fuel station).
 
 ---
 
@@ -218,7 +225,7 @@ Fix: git stash
 Before zipping and uploading:
 
 [ ] python run.py opens and you can complete one full championship to Dashboard
-[ ] All 5 test files pass (50 total)
+[ ] pytest tests\ -v passes (123 baseline + integration tests)
 [ ] tools\check_circuits.py shows 3 OK
 [ ] All 5 experiments write CSVs to experiments/results/
 [ ] All 3 challenge scripts write reports to experiments/results/challengeN/

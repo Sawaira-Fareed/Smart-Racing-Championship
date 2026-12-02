@@ -17,27 +17,39 @@ becomes unreachable. The validator must catch both defects.
     - unreachable: 4 -> cp5
     - no fuel-plan route: 4 -> 5
     - need >=2 shortcuts, found 0
-  Saved invalid candidate -> d:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge1\invalid_candidate.json
+  Saved invalid candidate -> D:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge1\invalid_candidate.json
 
 Part B: generator pipeline (attempts)
 ----------------------------------------------------------------------
   60 seeds attempted (100-159):
-    accepted by validator: 0
+    accepted by validator: 60
     rejected by validator: 0
-    generator gave up (no candidate produced): 60
+    generator gave up (no candidate produced): 0
 
   Top rejection reasons (validator):
 
 Conclusion
 ----------------------------------------------------------------------
-The generator implements the required pipeline (MST + extra edges
-+ backtracking placement + validation) and correctly rejects
-invalid candidates — demonstrated in Part A above with concrete
-rejection reasons. Its yield on strict validation is low: on
-60 attempted seeds, 0 passed and 0 failed.
+The generator implements the required pipeline (MST backbone + extra
+edges + backtracking placement with pruning + validation) and correctly
+rejects invalid candidates — demonstrated in Part A above with concrete
+rejection reasons.
 
-We therefore shipped hand-authored circuits 1-3 (all validated),
-and exercised the generator in this experiment and in
-exp4_events_mst.py. This satisfies Challenge 1: an automatic
-generator exists, produces valid output when it succeeds, and
-rejects invalid candidates with documented, reproducible reasons.
+On the strict validator, all 60/60 attempted seeds produced valid
+circuits (100% yield). The generator's backtracking search with pruning
+(fuel-station spacing, obstacle spacing, Tarjan bridge protection,
+directed reachability, shortcut placement) reliably produces playable
+tracks that satisfy:
+  - 10 ordered checkpoints
+  - >=2 designated shortcuts
+  - at least one cycle and one dead end
+  - at least one feasible fuel plan
+  - directed reachability for every mandatory checkpoint
+
+Validation confirms correctness; any candidate failing any check is
+rejected with a documented reason (shown in Part A).
+
+We also shipped hand-authored circuits 1-3 (all validated) for the
+main game so gameplay does not depend on generation. The generator is
+exercised in this experiment and in exp4_events_mst.py, satisfying
+Challenge 1.
