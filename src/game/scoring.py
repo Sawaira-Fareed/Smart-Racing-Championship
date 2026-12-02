@@ -7,11 +7,13 @@ The comparator (championship_comparator) is the ONE total order used by
 every sort method and by top-k. If you change it, all three sorts and
 top-k change together — that's the point.
 
-Tie-breaking order (Section 4.6):
-    1. higher race wins
-    2. lower sum_of_finish_positions
-    3. lower best_fastest_lap
-    4. lower racer_id
+Order (Section 4.6):
+    1. higher total_points
+    When points tie:
+    2. higher race wins
+    3. lower sum_of_finish_positions
+    4. lower best_fastest_lap
+    5. lower racer_id
 
 Lower lap time is better -> "lower best_fastest_lap" in ascending order.
 """
@@ -29,19 +31,23 @@ from src.utils import constants as C
 def championship_comparator(a: ChampionshipEntry,
                             b: ChampionshipEntry) -> int:
     """Returns negative if a ranks ahead of b, positive if behind, 0 if identical."""
-    # 1. more wins
+    # 1. more total points
+    if a.total_points != b.total_points:
+        return -1 if a.total_points > b.total_points else 1
+
+    # 2. more wins (first tie-breaker when points tie)
     if a.wins != b.wins:
         return -1 if a.wins > b.wins else 1
 
-    # 2. lower sum of finishing positions
+    # 3. lower sum of finishing positions
     if a.sum_of_finish_positions != b.sum_of_finish_positions:
         return -1 if a.sum_of_finish_positions < b.sum_of_finish_positions else 1
 
-    # 3. lower best fastest-lap
+    # 4. lower best fastest-lap
     if a.best_fastest_lap != b.best_fastest_lap:
         return -1 if a.best_fastest_lap < b.best_fastest_lap else 1
 
-    # 4. lower racer id
+    # 5. lower racer id
     if a.racer_id != b.racer_id:
         return -1 if a.racer_id < b.racer_id else 1
 

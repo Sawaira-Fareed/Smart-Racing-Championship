@@ -41,16 +41,17 @@ def main() -> None:
         print(text)
         lines.append(text)
 
-    emit("=" * 70)
-    emit("CHALLENGE 3 — Efficient live championship analytics (top-k)")
-    emit("=" * 70)
-    emit()
-
     # --- Part 1: timing comparison --------------------------------------
-    emit("Part A: top-k (size-k heap) vs full sort + slice")
-    emit("-" * 70)
-    emit(f"Timing: {RUNS} runs after {WARMUP} warm-up")
-    emit()
+    part_a_lines = [
+        "=" * 70,
+        "CHALLENGE 3 — Efficient live championship analytics (top-k)",
+        "=" * 70,
+        "",
+        "Part A: top-k (size-k heap) vs full sort + slice",
+        "-" * 70,
+        f"Timing: {RUNS} runs after {WARMUP} warm-up",
+        "",
+    ]
 
     for n in (1_000, 5_000, 20_000):
         entries = make_entries(n, shape="random", seed=n)
@@ -65,19 +66,50 @@ def main() -> None:
             fs_time = _timeit(
                 lambda: standings_sorted(entries)[:k])
 
+            # Correctness check on every benchmarked (n, k) pair
+            res_heapify = top_k_by_heapify(entries, k, championship_comparator)
+            res_topk = top_k(entries, k, championship_comparator)
+            res_full = standings_sorted(entries)[:k]
+
+            ids_heapify_sorted = [e.racer_id for e in standings_sorted(res_heapify)]
+            ids_topk_sorted = [e.racer_id for e in standings_sorted(res_topk)]
+            ids_full = [e.racer_id for e in res_full]
+            is_correct = (ids_heapify_sorted == ids_topk_sorted == ids_full)
+
             speedup = fs_time / tk_time if tk_time > 0 else 0
-            emit(f"  n={n:6d}  k={k:3d}  "
-                 f"top-k={tk_time*1000:7.3f}ms  "
-                 f"heapify={th_time*1000:7.3f}ms  "
-                 f"fullsort={fs_time*1000:8.3f}ms  "
-                 f"speedup={speedup:5.2f}x")
+            part_a_lines.append(
+                f"  n={n:6d}  k={k:3d}  "
+                f"top-k={tk_time*1000:7.3f}ms  "
+                f"heapify={th_time*1000:7.3f}ms  "
+                f"fullsort={fs_time*1000:8.3f}ms  "
+                f"speedup={speedup:5.2f}x  "
+                f"correct={is_correct}"
+            )
             rows.append({
                 "n": n, "k": k,
                 "topk_ms": round(tk_time * 1000, 4),
                 "heapify_ms": round(th_time * 1000, 4),
                 "fullsort_ms": round(fs_time * 1000, 4),
                 "speedup_fullsort_over_topk": round(speedup, 2),
+                "correctness": is_correct,
             })
+
+            if not is_correct:
+                raise AssertionError(
+                    "BUG: top_k_by_heapify returned wrong k items — "
+                    "this is the inverted comparator regression. Abort benchmark."
+                )
+
+    all_passed = all(r["correctness"] for r in rows)
+    summary_line = (
+        "All correctness checks PASSED"
+        if all_passed
+        else "FAILED — see rows with correctness=False"
+    )
+    emit(summary_line)
+    emit()
+    for line in part_a_lines:
+        emit(line)
 
     # --- Part 2: correctness check -------------------------------------
     emit()
@@ -87,9 +119,12 @@ def main() -> None:
     ref = [e.racer_id for e in standings_sorted(entries)]
     for k in (5, 10, 50):
         tk = top_k(entries, k, championship_comparator)
+        th = top_k_by_heapify(entries, k, championship_comparator)
         assert [e.racer_id for e in tk] == ref[:k], \
             f"top_k(k={k}) disagrees with full sort prefix"
-    emit("  Verified: top_k(k) == first k entries of full sort")
+        assert [e.racer_id for e in th] == ref[:k], \
+            f"top_k_by_heapify(k={k}) disagrees with full sort prefix"
+    emit("  Verified: top_k(k) == top_k_by_heapify(k) == first k entries of full sort")
     emit("  (for k = 5, 10, 50 on n=1000 random entries)")
 
     # --- Part 3: effect of k vs n --------------------------------------

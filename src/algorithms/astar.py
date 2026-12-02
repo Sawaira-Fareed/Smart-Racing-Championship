@@ -57,13 +57,21 @@ def make_heuristic(graph: Graph, target: int, preset: str):
 
 def astar(graph: Graph, start: int, target: int,
           preset: str = "balanced",
-          trace: bool = False) -> AStarResult:
+          trace: bool | list | None = False,
+          cost_fn=None,
+          heuristic_fn=None) -> AStarResult:
     if start not in graph.vertices:
         raise ValueError(f"A*: unknown start {start}")
     if target not in graph.vertices:
         raise ValueError(f"A*: unknown target {target}")
 
-    h = make_heuristic(graph, target, preset)
+    if callable(preset) and cost_fn is None:
+        cost_fn, preset = preset, "balanced"
+
+    record_list = isinstance(trace, list)
+    record_bool = bool(trace) and not record_list
+
+    h = heuristic_fn if heuristic_fn is not None else make_heuristic(graph, target, preset)
 
     g_score: dict[int, float] = {v: float("inf") for v in graph.vertices}
     g_score[start] = 0.0
@@ -74,7 +82,9 @@ def astar(graph: Graph, start: int, target: int,
 
     open_heap: list[tuple[float, int]] = [(h(start), start)]   # (f, vertex)
     heap_ops = 1
-    trace_list: list[tuple[int, float]] = [(start, h(start))] if trace else []
+    trace_list: list[tuple[int, float]] = [(start, h(start))] if record_bool else []
+    if record_list:
+        trace.append(("init", {start: 0.0}, set()))
 
     while open_heap:
         _f, cur = heapq.heappop(open_heap)
@@ -83,8 +93,10 @@ def astar(graph: Graph, start: int, target: int,
             continue
         closed.add(cur)
         expanded += 1
-        if trace:
+        if record_bool:
             trace_list.append((cur, _f))
+        elif record_list:
+            trace.append(("pop", cur, g_score[cur], h(cur), _f, set(closed)))
 
         if cur == target:
             break
@@ -92,7 +104,9 @@ def astar(graph: Graph, start: int, target: int,
         for nb, eid in graph.neighbors(cur):
             if nb in closed:
                 continue
-            tentative_g = g_score[cur] + edge_cost(graph.edges[eid], preset)
+            edge = graph.edges[eid]
+            w = cost_fn(edge) if cost_fn is not None else edge_cost(edge, preset)
+            tentative_g = g_score[cur] + w
             if tentative_g < g_score[nb]:
                 g_score[nb] = tentative_g
                 parent[nb] = (cur, eid)
@@ -100,6 +114,8 @@ def astar(graph: Graph, start: int, target: int,
                 heapq.heappush(open_heap, (f, nb))
                 heap_ops += 1
                 relaxed += 1
+                if record_list:
+                    trace.append(("relax", cur, nb, tentative_g, f))
 
     path: list[int] = []
     if target in closed:
@@ -109,11 +125,15 @@ def astar(graph: Graph, start: int, target: int,
             node, _ = parent[node]
         path.reverse()
 
+    final_cost = g_score[target] if target in closed else float("inf")
+    if record_list:
+        trace.append(("done", list(path), final_cost))
+
     return AStarResult(
         start=start,
         target=target,
         path=path,
-        cost=g_score[target] if target in closed else float("inf"),
+        cost=final_cost,
         parent=parent,
         g_score=g_score,
         expanded_vertices=expanded,

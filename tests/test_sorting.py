@@ -144,6 +144,36 @@ def test_topk_zero_k():
     assert top == []
 
 
+def test_championship_comparator_uses_points_first():
+    # Racer A: 90 points, 0 wins
+    # Racer B: 25 points, 1 win
+    # A should rank HIGHER than B (90 > 25)
+    from functools import cmp_to_key
+    a = ChampionshipEntry(racer_id=1, total_points=90, wins=0,
+                          sum_of_finish_positions=5, best_fastest_lap=20.0)
+    b = ChampionshipEntry(racer_id=2, total_points=25, wins=1,
+                          sum_of_finish_positions=2, best_fastest_lap=19.0)
+    sorted_list = sorted([b, a], key=cmp_to_key(championship_comparator))
+    assert sorted_list[0].racer_id == 1  # A first (more points)
+    for name, fn in SORTS.items():
+        out, _ = fn([b, a], championship_comparator)
+        assert _ids(out) == [1, 2], f"{name}: points must rank before wins"
+
+
+def test_championship_comparator_tie_breaks():
+    # When points tie -> wins -> sum_of_finish_positions -> best_fastest_lap -> racer_id
+    from functools import cmp_to_key
+    e_wins = _entry(10, 100, 3, 12, 45.0)       # 100 pts, 3 wins -> 1st
+    e_sum = _entry(11, 100, 2, 4, 45.0)         # 100 pts, 2 wins, sum 4 -> 2nd
+    e_lap = _entry(12, 100, 2, 6, 38.0)         # 100 pts, 2 wins, sum 6, lap 38 -> 3rd
+    e_id1 = _entry(1, 100, 2, 6, 40.0)          # 100 pts, 2 wins, sum 6, lap 40, id 1 -> 4th
+    e_id2 = _entry(2, 100, 2, 6, 40.0)          # 100 pts, 2 wins, sum 6, lap 40, id 2 -> 5th
+
+    shuffled = [e_id2, e_lap, e_id1, e_wins, e_sum]
+    ordered = sorted(shuffled, key=cmp_to_key(championship_comparator))
+    assert _ids(ordered) == [10, 11, 12, 1, 2]
+
+
 # ---------------------------------------------------------------------
 if __name__ == "__main__":
     import traceback

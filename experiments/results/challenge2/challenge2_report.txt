@@ -10,31 +10,31 @@ Circuit 1 (Circuit 1 — Starter Loop): 19 vertices
   Found 4 divergent pairs. Details:
 
   Circuit 1  src=0  dst=5
-    balanced : cost=2.5333  path=0->1->2->3->4->5
-    speed    : cost=3.2167  path=0->1->2->3->4->5
-    economy  : cost=2.6000  path=0->1->2->3->4->5
-    safety   : cost=1.5813  path=0->1->2->3->4->14->5
+    balanced : cost=2.5393  path=0->1->2->3->4->5
+    speed    : cost=3.2197  path=0->1->2->3->4->5
+    economy  : cost=2.6030  path=0->1->2->3->4->5
+    safety   : cost=1.5893  path=0->1->2->3->4->14->5
     >>> 2 distinct routes across presets
 
   Circuit 1  src=0  dst=6
-    balanced : cost=2.4613  path=0->10->9->13->7->6
-    speed    : cost=3.1323  path=0->1->2->12->17->6
-    economy  : cost=2.5640  path=0->10->9->13->7->6
-    safety   : cost=1.6057  path=0->10->9->13->7->6
+    balanced : cost=2.6683  path=0->10->9->13->7->6
+    speed    : cost=3.1973  path=0->1->2->12->17->6
+    economy  : cost=2.6675  path=0->10->9->13->7->6
+    safety   : cost=1.7092  path=0->10->9->13->7->6
     >>> 2 distinct routes across presets
 
   Circuit 1  src=0  dst=11
-    balanced : cost=0.7753  path=0->10->11
-    speed    : cost=1.0277  path=0->1->11
-    economy  : cost=0.8210  path=0->10->11
-    safety   : cost=0.3877  path=0->10->11
+    balanced : cost=0.7983  path=0->1->11
+    speed    : cost=1.0292  path=0->1->11
+    economy  : cost=0.8325  path=0->1->11
+    safety   : cost=0.4142  path=0->10->11
     >>> 2 distinct routes across presets
 
   Circuit 1  src=1  dst=5
-    balanced : cost=2.1200  path=1->2->3->4->5
-    speed    : cost=2.6600  path=1->2->3->4->5
-    economy  : cost=2.1600  path=1->2->3->4->5
-    safety   : cost=1.3747  path=1->2->3->4->14->5
+    balanced : cost=2.1250  path=1->2->3->4->5
+    speed    : cost=2.6625  path=1->2->3->4->5
+    economy  : cost=2.1625  path=1->2->3->4->5
+    safety   : cost=1.3822  path=1->2->3->4->14->5
     >>> 2 distinct routes across presets
 
 Part B: weight sweep demonstrating route change
@@ -74,4 +74,4 @@ Part C: limitations of scalarization
    encode our judgment. Players with nonstandard priorities have
    no way to express them without an interactive weight slider.
 
-CSV written: d:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge2_presets.csv
+CSV written: D:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge2_presets.csv
