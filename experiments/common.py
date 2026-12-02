@@ -105,9 +105,11 @@ def make_graph(v: int, e: int, seed: int = 0, extra_edges_offset: bool = False):
     """Generate a connected undirected Graph with V vertices, E edges.
 
     Starts with a random spanning tree (V-1 edges) then adds random edges
-    until E edges exist. Distances assigned deterministically from seed.
+    until E edges exist. Distances assigned deterministically from seed and
+    always satisfy edge.distance >= euclidean(u, v) for A* admissibility.
     Vertex coordinates in [0, 1000]x[0, 700].
     """
+    import math
     import random
     from src.core.graph import Edge, EdgeStatus, Graph, Vertex, VertexType
 
@@ -150,14 +152,32 @@ def make_graph(v: int, e: int, seed: int = 0, extra_edges_offset: bool = False):
         existing.add((b, a))
         eid += 1
 
+    for edge in g.edges.values():
+        v1 = g.vertices[edge.from_vertex]
+        v2 = g.vertices[edge.to_vertex]
+        euclid = math.hypot(v1.x - v2.x, v1.y - v2.y)
+        if edge.distance < euclid:
+            print(
+                f"[WARNING] make_graph: edge {edge.id} distance "
+                f"{edge.distance} < euclidean {euclid}"
+            )
+        assert edge.distance >= euclid, (
+            f"Edge {edge.id} violates distance >= euclidean: "
+            f"{edge.distance} < {euclid}"
+        )
+
     return g
 
 
 def _add_edge(g, eid, a, b, rng):
+    import math
     from src.core.graph import Edge, EdgeStatus
+    va, vb = g.vertices[a], g.vertices[b]
+    euclid = math.hypot(va.x - vb.x, va.y - vb.y)
+    edge_distance = max(euclid, rng.uniform(50, 300))
     g.add_edge(Edge(
         id=eid, from_vertex=a, to_vertex=b,
-        distance=rng.uniform(50, 300),
+        distance=edge_distance,
         base_time=rng.uniform(1.0, 5.0),
         fuel_cost=rng.uniform(2, 15),
         difficulty=rng.randint(1, 5),

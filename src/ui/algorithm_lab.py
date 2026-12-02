@@ -90,6 +90,7 @@ class AlgorithmLab:
         self.font_m = pygame.font.SysFont("segoe ui", 17, bold=True)
         self.font_l = pygame.font.SysFont("segoe ui", 22, bold=True)
         self.font_code = pygame.font.SysFont("consolas", 14)
+        self.font_diag = pygame.font.SysFont("consolas", 16)
 
         # State
         self.algo_idx: int = 0
@@ -97,6 +98,7 @@ class AlgorithmLab:
         self.trace: list[Any] = []
         self.info: dict[str, Any] = {}
         self.entries: list[ChampionshipEntry] = []
+        self.topk_box_rects: list[pygame.Rect] = []
 
         # Playback
         self.playing: bool = False
@@ -108,13 +110,13 @@ class AlgorithmLab:
         self.sidebar_scroll_y: float = 0.0
         self.hover_states: dict[str, float] = {}
 
-        # Screen areas
+        # Screen areas: Top ~65% canvas, Bottom ~20% diagnostic panel, Bottom ~15% controls
         self.top_bar_rect = pygame.Rect(0, 0, C.SCREEN_WIDTH, 72)
-        self.sidebar_rect = pygame.Rect(20, 86, 280, 694)
-        self.canvas_card_rect = pygame.Rect(316, 86, 944, 400)
+        self.sidebar_rect = pygame.Rect(20, 82, 280, 702)
+        self.canvas_card_rect = pygame.Rect(316, 82, 944, 456)
         self.canvas_inner_rect = self.canvas_card_rect.inflate(-16, -16)
-        self.controls_rect = pygame.Rect(316, 498, 944, 72)
-        self.stats_rect = pygame.Rect(316, 580, 944, 200)
+        self.stats_rect = pygame.Rect(316, 548, 944, 134)
+        self.controls_rect = pygame.Rect(316, 692, 944, 92)
 
         # Build initial trace
         self._build_trace()
@@ -138,13 +140,14 @@ class AlgorithmLab:
         g = self.graph
         start = self.config.get("start_vertex", 0)
         cps = self.config.get("mandatory_checkpoints", [])
-        target = cps[0] if cps else start
+        target = cps[-1] if cps else start
 
         t0 = time.perf_counter()
 
         if name == "BFS":
-            r = bfs(g, start, target, trace=True)
-            self.trace = r.trace  # list of (vid, dist)
+            trace: list = []
+            r = bfs(g, start, target, trace=trace)
+            self.trace = trace
             self.info = {
                 "algorithm": "Breadth-First Search (Unweighted Shortest Path)",
                 "visited": r.visited_count,
@@ -168,8 +171,9 @@ class AlgorithmLab:
             }
 
         elif name == "Dijkstra":
-            r = dijkstra(g, start, target, preset="balanced", trace=True)
-            self.trace = r.trace
+            trace = []
+            r = dijkstra(g, start, target, preset="balanced", trace=trace)
+            self.trace = trace
             self.info = {
                 "algorithm": "Dijkstra's Algorithm (Min-Heap Shortest Path)",
                 "cost": f"{r.cost:.2f} s",
@@ -182,8 +186,9 @@ class AlgorithmLab:
             }
 
         elif name == "A*":
-            r = astar(g, start, target, preset="balanced", trace=True)
-            self.trace = r.trace
+            trace = []
+            r = astar(g, start, target, preset="balanced", trace=trace)
+            self.trace = trace
             self.info = {
                 "algorithm": "A* Search (Admissible Euclidean Distance Heuristic)",
                 "cost": f"{r.cost:.2f} s",
@@ -714,18 +719,7 @@ class AlgorithmLab:
 
     def _build_topk_trace(self) -> None:
         """Top-k Retrieval calling real top_k(..., trace=[]) and top_k_by_heapify(..., trace=[])."""
-        entries = [
-            _make_entry(0, pts=85, wins=3, sumpos=5, lap=32.4),
-            _make_entry(1, pts=95, wins=4, sumpos=3, lap=31.2),
-            _make_entry(2, pts=60, wins=1, sumpos=12, lap=35.1),
-            _make_entry(3, pts=75, wins=2, sumpos=7, lap=33.8),
-            _make_entry(4, pts=90, wins=3, sumpos=4, lap=31.9),
-            _make_entry(5, pts=40, wins=0, sumpos=18, lap=38.0),
-            _make_entry(6, pts=55, wins=1, sumpos=14, lap=36.2),
-            _make_entry(7, pts=70, wins=2, sumpos=9, lap=34.0),
-            _make_entry(8, pts=80, wins=2, sumpos=6, lap=33.0),
-            _make_entry(9, pts=50, wins=1, sumpos=15, lap=37.5),
-        ]
+        entries = _fake_entries(20)
         k = 5
 
         full_sorted, _ = merge_sort(entries, comparator=championship_comparator)
@@ -1047,11 +1041,11 @@ class AlgorithmLab:
     # ------------------------------------------------------------------
     # Canvas Visualizers
     # ------------------------------------------------------------------
-    def _draw_graph_traversal(self) -> None:
-        """Render circuit graph scaled into the canvas well."""
+    def _draw_graph_traversal(self, trace_index: int | None = None) -> None:
+        """Render step-by-step BFS, DFS, Dijkstra, or A* animation from self.trace."""
         g = self.graph
-        view_rect = self.canvas_inner_rect.inflate(-40, -50)
-        view_rect.y += 20
+        view_rect = self.canvas_inner_rect.inflate(-44, -64)
+        view_rect.y += 14
 
         # Transform vertex coordinates to fit canvas
         xs = [v.x for v in g.vertices.values()]
@@ -1060,7 +1054,7 @@ class AlgorithmLab:
         min_y, max_y = min(ys, default=0), max(ys, default=1)
         scale_x = view_rect.w / max(1.0, max_x - min_x)
         scale_y = view_rect.h / max(1.0, max_y - min_y)
-        scale = min(scale_x, scale_y) * 0.9
+        scale = min(scale_x, scale_y) * 0.88
 
         ox = view_rect.centerx - (min_x + max_x) * 0.5 * scale
         oy = view_rect.centery - (min_y + max_y) * 0.5 * scale
@@ -1068,7 +1062,75 @@ class AlgorithmLab:
         def to_scr(vx: float, vy: float) -> tuple[int, int]:
             return int(ox + vx * scale), int(oy + vy * scale)
 
-        # Draw edges
+        idx = self.step if trace_index is None else trace_index
+        idx = max(0, min(idx, max(0, len(self.trace) - 1)))
+
+        # Reconstruct algorithm state up to `idx`
+        popped: set[int] = set()
+        frontier: set[int] = set()
+        dists: dict[int, float] = {}
+        g_scores: dict[int, float] = {}
+        h_scores: dict[int, float] = {}
+        f_scores: dict[int, float] = {}
+        current_vid: int | None = None
+        relax_edge: tuple[int, int] | None = None
+        final_path: list[int] = []
+
+        is_astar = (self.algo_name == "A*")
+        is_dfs = (self.algo_name == "DFS")
+
+        if is_dfs:
+            for s in self.trace[:idx + 1]:
+                vid = s[0] if isinstance(s, (tuple, list)) else s
+                popped.add(vid)
+                current_vid = vid
+        else:
+            for s in self.trace[:idx + 1]:
+                if not isinstance(s, tuple) or not s:
+                    continue
+                kind = s[0]
+                if kind == "init":
+                    dists = dict(s[1])
+                    popped = set(s[2])
+                    frontier = set(dists.keys()) - popped
+                    relax_edge = None
+                elif kind == "pop":
+                    if is_astar and len(s) >= 6:
+                        _, vid, g_v, h_v, f_v, closed_snap = s[:6]
+                        popped = set(closed_snap)
+                        dists[vid] = g_v
+                        g_scores[vid] = g_v
+                        h_scores[vid] = h_v
+                        f_scores[vid] = f_v
+                        frontier.discard(vid)
+                        current_vid = vid
+                    elif self.algo_name == "BFS" and len(s) >= 5:
+                        _, vid, d_v, _vis_snap, front_snap = s[:5]
+                        popped.add(vid)
+                        dists[vid] = d_v
+                        frontier = set(front_snap)
+                        current_vid = vid
+                    elif len(s) >= 4:
+                        _, vid, d_v, exp_snap = s[:4]
+                        popped = set(exp_snap)
+                        dists[vid] = d_v
+                        frontier.discard(vid)
+                        current_vid = vid
+                    relax_edge = None
+                elif kind == "relax":
+                    u, v, new_d = s[1], s[2], s[3]
+                    relax_edge = (u, v)
+                    dists[v] = new_d
+                    frontier.add(v)
+                    if is_astar and len(s) >= 5:
+                        g_scores[v] = new_d
+                        f_scores[v] = s[4]
+                elif kind == "done":
+                    final_path = list(s[1])
+                    current_vid = None
+                    relax_edge = None
+
+        # Draw base edges
         for edge in g.edges.values():
             a = g.vertices[edge.from_vertex]
             b = g.vertices[edge.to_vertex]
@@ -1081,39 +1143,84 @@ class AlgorithmLab:
                 w = 3
             pygame.draw.line(self.screen, col, pa, pb, w)
 
-        # Draw path if completed
-        path = self.info.get("path", [])
-        if path and len(path) > 1:
-            for i in range(len(path) - 1):
-                va = g.vertices[path[i]]
-                vb = g.vertices[path[i + 1]]
-                pygame.draw.line(self.screen, T.ACCENT, to_scr(va.x, va.y), to_scr(vb.x, vb.y), 4)
+        # Highlight edge currently being relaxed in cyan
+        if relax_edge is not None:
+            u, v = relax_edge
+            if u in g.vertices and v in g.vertices:
+                va, vb = g.vertices[u], g.vertices[v]
+                pygame.draw.line(
+                    self.screen, (40, 200, 225),
+                    to_scr(va.x, va.y), to_scr(vb.x, vb.y), 5,
+                )
 
-        # Highlight current explored vertex in trace
-        cur_vid = None
-        if 0 <= self.step < len(self.trace):
-            item = self.trace[self.step]
-            cur_vid = item[0] if isinstance(item, (tuple, list)) else item
+        # Highlight final path in gold on "done"
+        if final_path and len(final_path) > 1:
+            for i in range(len(final_path) - 1):
+                va = g.vertices[final_path[i]]
+                vb = g.vertices[final_path[i + 1]]
+                pygame.draw.line(
+                    self.screen, (240, 195, 35),
+                    to_scr(va.x, va.y), to_scr(vb.x, vb.y), 5,
+                )
 
-        # Draw vertices
+        final_set = set(final_path)
+        # Draw vertices colored by state:
+        # unvisited=gray, in_frontier=amber, popped=green, current=blue, done path=gold
         for v in g.vertices.values():
             px, py = to_scr(v.x, v.y)
-            is_cur = (v.id == cur_vid)
-            is_path = (v.id in path)
+            is_cur = (v.id == current_vid)
+            is_final = (v.id in final_set)
+            is_popped = (v.id in popped)
+            is_front = (v.id in frontier)
 
-            r = 14 if is_cur else (10 if is_path else 7)
             if is_cur:
-                # Pulsing yellow highlight ring
-                pygame.draw.circle(self.screen, (240, 200, 40), (px, py), r + 4, 3)
-                pygame.draw.circle(self.screen, T.ACCENT_DEEP, (px, py), r)
-            elif is_path:
-                pygame.draw.circle(self.screen, T.ACCENT, (px, py), r)
+                fill_col = (50, 110, 225)     # blue: current vertex
+                ring_col = (240, 200, 40)
+                r = 13
+            elif is_final:
+                fill_col = (240, 195, 35)     # gold: final path
+                ring_col = (160, 115, 10)
+                r = 12
+            elif is_popped:
+                fill_col = (65, 185, 110)     # green: popped/visited
+                ring_col = None
+                r = 10
+            elif is_front:
+                fill_col = (245, 175, 45)     # amber: in frontier
+                ring_col = None
+                r = 10
             else:
-                pygame.draw.circle(self.screen, (180, 170, 205), (px, py), r)
+                fill_col = (175, 175, 190)    # gray: unvisited
+                ring_col = None
+                r = 8
 
-            # Node label
-            lbl = self.font_xs.render(str(v.id), True, (255, 255, 255) if (is_cur or is_path) else T.TEXT_DARK)
+            if ring_col is not None:
+                pygame.draw.circle(self.screen, ring_col, (px, py), r + 3, 2)
+            pygame.draw.circle(self.screen, fill_col, (px, py), r)
+
+            lbl_col = (255, 255, 255) if (is_cur or is_popped) else T.TEXT_DARK
+            lbl = self.font_xs.render(str(v.id), True, lbl_col)
             self.screen.blit(lbl, lbl.get_rect(center=(px, py)))
+
+            # Distance / f = g + h label below vertex (for BFS, Dijkstra, A*)
+            if not is_dfs:
+                if v.id in dists and dists[v.id] < float("inf"):
+                    d_val = dists[v.id]
+                    if self.algo_name == "BFS":
+                        d_txt = f"d={int(d_val)}"
+                    elif is_astar and v.id in f_scores:
+                        if v.id in h_scores:
+                            d_txt = f"f={f_scores[v.id]:.1f}({g_scores[v.id]:.1f}+{h_scores[v.id]:.1f})"
+                        else:
+                            d_txt = f"f={f_scores[v.id]:.2f}"
+                    else:
+                        d_txt = f"d={d_val:.2f}"
+                    d_col = T.ACCENT_DEEP if (is_cur or is_front) else T.TEXT_DARK
+                else:
+                    d_txt = "∞"
+                    d_col = T.TEXT_MUTED
+                dsurf = self.font_xs.render(d_txt, True, d_col)
+                self.screen.blit(dsurf, dsurf.get_rect(center=(px, py + r + 9)))
 
     def _draw_knapsack_canvas(self) -> None:
         """Visualizer for 0/1 Knapsack DP."""
@@ -1512,86 +1619,136 @@ class AlgorithmLab:
         op_surf = self.font_s_bold.render(op_str, True, T.ACCENT_DEEP)
         self.screen.blit(op_surf, (self.canvas_inner_rect.x + 20, self.canvas_inner_rect.bottom - 32))
 
+    def _draw_heap_array(self, panel_rect: pygame.Rect, heap_entries: list[ChampionshipEntry],
+                         highlight_ids: set[int] | None = None,
+                         highlight_color: tuple[int, int, int] = (70, 195, 115),
+                         root_label: str = "root") -> None:
+        """Draw heap entries as a horizontal wrapped array of 90x40 boxes (max 20 shown)."""
+        highlight_ids = highlight_ids or set()
+        depth_surf = self.font_xs.render(
+            "Depth 0:[0]  Depth 1:[1-2]  Depth 2:[3-6]  Depth 3:[7-14]  D4:[15-19]",
+            True, T.TEXT_MUTED,
+        )
+        self.screen.blit(depth_surf, (panel_rect.x + 12, panel_rect.y + 30))
+
+        box_w, box_h = 90, 40
+        gap_x, gap_y = 12, 8
+        cols = max(1, (panel_rect.w - 24 + gap_x) // (box_w + gap_x))
+        cols = min(cols, 8)
+        total_w = cols * box_w + (cols - 1) * gap_x
+        start_x = panel_rect.centerx - total_w // 2
+        start_y = panel_rect.y + 52
+
+        shown = heap_entries[:20]
+        for idx, entry in enumerate(shown):
+            r = idx // cols
+            c = idx % cols
+            bx = start_x + c * (box_w + gap_x)
+            by = start_y + r * (box_h + gap_y)
+            box_rect = pygame.Rect(bx, by, box_w, box_h)
+            self.topk_box_rects.append(box_rect)
+
+            is_hl = entry.racer_id in highlight_ids
+            if is_hl:
+                fill_col = highlight_color
+                border_col = (30, 120, 65)
+                txt_col = (255, 255, 255)
+            elif idx == 0:
+                fill_col = T.ACCENT_SOFT
+                border_col = T.ACCENT_DEEP
+                txt_col = T.ACCENT_DEEP
+            else:
+                fill_col = (252, 250, 255)
+                border_col = (205, 195, 225)
+                txt_col = T.TEXT_DARK
+
+            pygame.draw.rect(self.screen, fill_col, box_rect, border_radius=8)
+            pygame.draw.rect(self.screen, border_col, box_rect, width=2 if (is_hl or idx == 0) else 1, border_radius=8)
+
+            tag = f"[{idx}:{root_label}]" if idx == 0 else f"[{idx}]"
+            l1 = self.font_xs.render(f"{tag} R#{entry.racer_id}", True, txt_col)
+            l2 = self.font_xs.render(f"{entry.total_points} pts", True, txt_col)
+            self.screen.blit(l1, l1.get_rect(center=(box_rect.centerx, box_rect.y + 12)))
+            self.screen.blit(l2, l2.get_rect(center=(box_rect.centerx, box_rect.y + 28)))
+
+        if len(heap_entries) > 20:
+            rows_used = (len(shown) + cols - 1) // cols
+            more_y = start_y + rows_used * (box_h + gap_y) + 2
+            more_surf = self.font_xs.render(f"… + {len(heap_entries) - 20} more", True, T.TEXT_MUTED)
+            self.screen.blit(more_surf, (panel_rect.x + 14, more_y))
+
     def _draw_topk_canvas(self, trace_index: int | None = None) -> None:
         """Side-by-side Visualizer comparing real top_k and top_k_by_heapify traces."""
         idx = self.step if trace_index is None else trace_index
         if not self.trace or idx < 0 or idx >= len(self.trace):
             return
+        self.topk_box_rects = []
         frame = self.trace[idx]
         tk_step = frame.get("topk_step", ("final", []))
         hf_step = frame.get("heapify_step", ("final", []))
         k = frame.get("k", 5)
 
+        panel_h = max(300, self.canvas_inner_rect.h - 48)
+        panel_w = (self.canvas_inner_rect.w - 36) // 2
+
         # Left Panel: Size-k Heap (top_k)
-        left_rect = pygame.Rect(self.canvas_inner_rect.x + 14, self.canvas_inner_rect.y + 40, 440, 275)
+        left_rect = pygame.Rect(self.canvas_inner_rect.x + 12, self.canvas_inner_rect.y + 38, panel_w, panel_h)
         pygame.draw.rect(self.screen, (244, 240, 252), left_rect, border_radius=12)
         pygame.draw.rect(self.screen, (200, 190, 220), left_rect, width=1, border_radius=12)
-        lt_surf = self.font_s_bold.render(f"1. Size-{k} Max-Heap (top_k)", True, T.ACCENT_DEEP)
+        lt_surf = self.font_s_bold.render(f"1. Size-{k} Min-Heap (top_k)", True, T.ACCENT_DEEP)
         self.screen.blit(lt_surf, lt_surf.get_rect(center=(left_rect.centerx, left_rect.y + 16)))
 
         tk_kind = tk_step[0]
+        tk_hl: set[int] = set()
         if tk_kind == "final":
             tk_heap = tk_step[1]
-            tk_cur = None
             tk_note = f"final top-{k}: {[f'#{e.racer_id}' for e in tk_heap]}"
         else:
             _, tk_cur, tk_heap = tk_step
-            tk_note = f"{tk_kind} R#{tk_cur.racer_id} ({tk_cur.wins}W)"
+            if tk_kind == "insert" and tk_cur is not None:
+                tk_hl.add(tk_cur.racer_id)
+            tk_note = f"{tk_kind} R#{tk_cur.racer_id} ({tk_cur.total_points} pts)"
 
-        tk_tuples = [(f"#{e.racer_id}", f"{e.wins}W") for e in tk_heap[:7]]
-        tk_active = 0 if tk_tuples else None
-        if tk_cur is not None:
-            for hi, e in enumerate(tk_heap[:7]):
-                if e.racer_id == tk_cur.racer_id:
-                    tk_active = hi
-                    break
-        D.draw_heap_tree(self.screen, pygame.Rect(left_rect.x + 10, left_rect.y + 32, left_rect.w - 20, 196),
-                         tk_tuples, active_idx=tk_active, font=self.font_xs, font_bold=self.font_xs)
-        tkn_surf = self.font_xs.render(tk_note, True, T.TEXT_DARK)
-        self.screen.blit(tkn_surf, (left_rect.x + 14, left_rect.bottom - 24))
+        self._draw_heap_array(left_rect, tk_heap, highlight_ids=tk_hl,
+                              highlight_color=(60, 180, 105), root_label="worst")
+        tkn_surf = self.font_xs.render(tk_note[:58], True, T.TEXT_DARK)
+        self.screen.blit(tkn_surf, (left_rect.x + 14, left_rect.bottom - 22))
 
         # Right Panel: Heapify + Extract-Min (top_k_by_heapify)
-        right_rect = pygame.Rect(self.canvas_inner_rect.x + 468, self.canvas_inner_rect.y + 40, 444, 275)
+        right_rect = pygame.Rect(left_rect.right + 12, self.canvas_inner_rect.y + 38, panel_w, panel_h)
         pygame.draw.rect(self.screen, (244, 240, 252), right_rect, border_radius=12)
         pygame.draw.rect(self.screen, (200, 190, 220), right_rect, width=1, border_radius=12)
-        rt_surf = self.font_s_bold.render(f"2. Heapify + Extract (top_k_by_heapify)", True, T.ACCENT_DEEP)
+        rt_surf = self.font_s_bold.render("2. Heapify + Extract (top_k_by_heapify)", True, T.ACCENT_DEEP)
         self.screen.blit(rt_surf, rt_surf.get_rect(center=(right_rect.centerx, right_rect.y + 16)))
 
         hf_kind = hf_step[0]
         hf_extracted: list[ChampionshipEntry] = []
-        hf_cur = None
+        hf_hl: set[int] = set()
         if hf_kind == "final":
             hf_heap = []
             hf_extracted = hf_step[1]
             hf_note = f"final top-{k}: {[f'#{e.racer_id}' for e in hf_extracted]}"
         elif hf_kind == "heapify":
             _, _, hf_heap = hf_step
+            if hf_heap:
+                hf_hl.add(hf_heap[0].racer_id)
             hf_note = f"heapified n={len(hf_heap)} (best R#{hf_heap[0].racer_id} at root)"
         else:
             _, hf_cur, hf_heap, hf_extracted = hf_step
-            hf_note = f"extracted R#{hf_cur.racer_id} ({hf_cur.wins}W)"
+            if hf_heap:
+                hf_hl.add(hf_heap[0].racer_id)
+            hf_note = f"extracted R#{hf_cur.racer_id} ({hf_cur.total_points} pts)"
 
-        hf_tuples = [(f"#{e.racer_id}", f"{e.wins}W") for e in hf_heap[:7]]
-        D.draw_heap_tree(self.screen, pygame.Rect(right_rect.x + 10, right_rect.y + 32, right_rect.w - 140, 196),
-                         hf_tuples, active_idx=0 if hf_tuples else None,
-                         font=self.font_xs, font_bold=self.font_xs)
+        self._draw_heap_array(right_rect, hf_heap, highlight_ids=hf_hl,
+                              highlight_color=(230, 175, 40), root_label="best")
 
-        # Extracted list on right side of right panel
-        ext_box = pygame.Rect(right_rect.right - 122, right_rect.y + 36, 110, 196)
-        pygame.draw.rect(self.screen, (252, 250, 255), ext_box, border_radius=8)
-        pygame.draw.rect(self.screen, (215, 205, 232), ext_box, width=1, border_radius=8)
-        eb_hdr = self.font_xs.render("Extracted:", True, T.ACCENT_DEEP)
-        self.screen.blit(eb_hdr, (ext_box.x + 8, ext_box.y + 6))
-        for r_i, item in enumerate(hf_extracted[:k]):
-            el = self.font_xs.render(f"{r_i + 1}. #{item.racer_id} ({item.wins}W)", True, T.TEXT_DARK)
-            self.screen.blit(el, (ext_box.x + 8, ext_box.y + 26 + r_i * 20))
+        # Extracted chips along bottom of right panel (never overlaps heap boxes)
+        ext_txt = "Extracted: " + (" ".join(f"#{e.racer_id}({e.total_points})" for e in hf_extracted[:k]) or "—")
+        ext_surf = self.font_xs.render(ext_txt[:62], True, T.ACCENT_DEEP)
+        self.screen.blit(ext_surf, (right_rect.x + 14, right_rect.bottom - 42))
 
-        hfn_surf = self.font_xs.render(hf_note, True, T.TEXT_DARK)
-        self.screen.blit(hfn_surf, (right_rect.x + 14, right_rect.bottom - 24))
-
-        summary = f"top_k: {tk_note}   |   heapify: {hf_note}"
-        note_surf = self.font_s_bold.render(summary, True, T.ACCENT_DEEP)
-        self.screen.blit(note_surf, (self.canvas_inner_rect.x + 20, self.canvas_inner_rect.bottom - 32))
+        hfn_surf = self.font_xs.render(hf_note[:58], True, T.TEXT_DARK)
+        self.screen.blit(hfn_surf, (right_rect.x + 14, right_rect.bottom - 22))
 
     def _draw_event_heap_canvas(self) -> None:
         """Visualizer for Event Heap Priority Queue."""
@@ -1697,8 +1854,57 @@ class AlgorithmLab:
             D.draw_neu_text(self.screen, lbl, self.font_xs, t_col, r.center)
 
     # ------------------------------------------------------------------
-    # Stats Panel
+    # Diagnostic Panel (fixed below animation canvas, zero overlap)
     # ------------------------------------------------------------------
+    def _diagnostic_line(self) -> str:
+        name = self.algo_name
+        step_num = self.step + 1
+        total_steps = max(1, len(self.trace))
+        frame = self.trace[self.step] if (0 <= self.step < len(self.trace)) else None
+
+        if name == "BFS":
+            vis = self.info.get("visited", 0)
+            ex = self.info.get("examined_edges", 0)
+            frontier = len(frame[4]) if (isinstance(frame, tuple) and frame[0] == "pop" and len(frame) >= 5) else 0
+            return f"Visited: {vis} | Examined: {ex} | Frontier: {frontier} | Step {step_num}/{total_steps}"
+        if name == "DFS":
+            vis = self.info.get("visited", 0)
+            cyc = self.info.get("cycles", "No")
+            be = self.info.get("back_edges", 0)
+            return f"Visited: {vis} | Cycles: {cyc} | Back-edges: {be} | Step {step_num}/{total_steps}"
+        if name == "Dijkstra":
+            exp = self.info.get("expanded", 0)
+            rel = self.info.get("relaxed", 0)
+            hops = self.info.get("heap_ops", 0)
+            return f"Expanded: {exp} | Relaxed: {rel} | Heap ops: {hops} | Step {step_num}/{total_steps}"
+        if name == "A*":
+            exp = self.info.get("expanded", 0)
+            rel = self.info.get("relaxed", 0)
+            f_min = (
+                f"{frame[4]:.3f}"
+                if (isinstance(frame, tuple) and frame[0] == "pop" and len(frame) >= 5)
+                else (
+                    f"{frame[4]:.3f}"
+                    if (isinstance(frame, tuple) and frame[0] == "relax" and len(frame) >= 5)
+                    else self.info.get("cost", "—")
+                )
+            )
+            return f"Expanded: {exp} | Relaxed: {rel} | f-min: {f_min} | Step {step_num}/{total_steps}"
+        if name == "Top-k":
+            h_sz = 0
+            if isinstance(frame, dict):
+                tk_st = frame.get("topk_step", ("final", []))
+                h_sz = len(tk_st[1]) if tk_st[0] == "final" else len(tk_st[2])
+            r_sz = self.info.get("k", 5)
+            return f"Heap size: {h_sz} | Result size: {r_sz} | Step {step_num}/{total_steps}"
+        if name in ("Merge Sort", "Quick Sort", "Heap Sort", "Merge", "Quick", "Heap"):
+            cmps = self.info.get("comparisons", max(0, total_steps - 2))
+            swaps = sum(1 for f in self.trace if isinstance(f, tuple) and f[0] in ("swap", "place"))
+            return f"Comparisons: {cmps} | Swaps: {swaps} | Step {step_num}/{total_steps}"
+
+        extra = self.info.get("extra", self.info.get("algorithm", name))
+        return f"{extra[:68]} | Step {step_num}/{total_steps}"
+
     def _draw_stats(self) -> None:
         D.draw_neu_raised(self.screen, self.stats_rect, radius=14,
                           base_color=T.BG_BASE,
@@ -1706,53 +1912,31 @@ class AlgorithmLab:
                           highlight_color=T.BG_LIGHT_HIGH,
                           shadow_offset=4, shadow_blur=10)
 
-        # Left Column: General Metrics
-        x1 = self.stats_rect.x + 24
-        y1 = self.stats_rect.y + 18
+        x1 = self.stats_rect.x + 20
+        diag_str = self._diagnostic_line()
+        diag_surf = self.font_diag.render(diag_str, True, T.ACCENT_DEEP)
+        self.screen.blit(diag_surf, (x1, self.stats_rect.y + 18))
 
-        m_lines = [
-            ("Execution time:", self.info.get("execution_time", "0.24 ms")),
-            ("Complexity:", self.info.get("complexity", "O(V + E)")),
-            ("Trace steps:", f"{len(self.trace)} frames"),
-        ]
-        if "visited" in self.info:
-            m_lines.insert(0, ("Visited vertices:", str(self.info["visited"])))
-        if "examined_edges" in self.info:
-            m_lines.insert(1, ("Examined edges:", str(self.info["examined_edges"])))
-        if "heap_ops" in self.info:
-            m_lines.insert(1, ("Heap operations:", str(self.info["heap_ops"])))
+        D.draw_neu_divider(
+            self.screen, x1, self.stats_rect.right - 20, self.stats_rect.y + 48,
+            shadow_color=T.BG_SHADOW_DARK, highlight_color=T.BG_LIGHT_HIGH
+        )
 
-        for label, val in m_lines[:4]:
-            lbl_surf = self.font_s.render(label, True, T.TEXT_MUTED)
-            val_surf = self.font_s_bold.render(str(val), True, T.TEXT_DARK)
-            self.screen.blit(lbl_surf, (x1, y1))
-            self.screen.blit(val_surf, (x1 + 140, y1))
-            y1 += 26
+        meta_str = (
+            f"Complexity: {self.info.get('complexity', 'O(V + E)')}   |   "
+            f"Exec time: {self.info.get('execution_time', '0.00 ms')}"
+        )
+        meta_surf = self.font_s.render(meta_str, True, T.TEXT_DARK)
+        self.screen.blit(meta_surf, (x1, self.stats_rect.y + 58))
 
-        # Right Column: Algorithm Extra Info
-        x2 = self.stats_rect.x + 380
-        y2 = self.stats_rect.y + 18
-
-        extra_info = self.info.get("extra", "")
-        if extra_info:
-            ex_lbl = self.font_s.render("Diagnostic Summary:", True, T.TEXT_MUTED)
-            ex_val = self.font_s_bold.render(extra_info, True, T.ACCENT_DEEP)
-            self.screen.blit(ex_lbl, (x2, y2))
-            self.screen.blit(ex_val, (x2, y2 + 22))
-
-        # Warning Banners (Refuel DP and Top-k)
         warning_msg = self.info.get("warning", "")
         if warning_msg:
-            warn_rect = pygame.Rect(x2, self.stats_rect.y + 68, 520, 36)
-            pygame.draw.rect(self.screen, (255, 238, 220), warn_rect, border_radius=6)
-            pygame.draw.rect(self.screen, T.WARNING, warn_rect, width=1, border_radius=6)
             w_surf = self.font_xs.render(warning_msg, True, (160, 80, 20))
-            self.screen.blit(w_surf, (warn_rect.x + 10, warn_rect.y + 10))
+            self.screen.blit(w_surf, (x1, self.stats_rect.y + 82))
 
-        # Keyboard Shortcut Legend
         legend_str = "TAB: Cycle Algorithm  ·  SPACE: Step Forward  ·  BACKSPACE: Step Back  ·  ESC: Return to Menu"
         leg_surf = self.font_xs.render(legend_str, True, T.TEXT_MUTED)
-        self.screen.blit(leg_surf, (self.stats_rect.x + 24, self.stats_rect.bottom - 26))
+        self.screen.blit(leg_surf, (x1, self.stats_rect.bottom - 24))
 
 
 # ----------------------------------------------------------------------
