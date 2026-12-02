@@ -8,15 +8,15 @@ Part A: top-k (size-k heap) vs full sort + slice
 ----------------------------------------------------------------------
 Timing: 5 runs after 2 warm-up
 
-  n=  1000  k=  5  top-k=  0.969ms  heapify=  1.288ms  fullsort=   8.895ms  speedup= 9.18x  correct=True
-  n=  1000  k= 10  top-k=  2.407ms  heapify=  2.598ms  fullsort=   8.009ms  speedup= 3.33x  correct=True
-  n=  1000  k= 50  top-k=  4.013ms  heapify=  4.377ms  fullsort=   7.511ms  speedup= 1.87x  correct=True
-  n=  5000  k=  5  top-k=  5.742ms  heapify=  7.436ms  fullsort=  28.328ms  speedup= 4.93x  correct=True
-  n=  5000  k= 10  top-k= 15.592ms  heapify=  6.601ms  fullsort=  37.925ms  speedup= 2.43x  correct=True
-  n=  5000  k= 50  top-k=  6.108ms  heapify=  6.409ms  fullsort=  26.723ms  speedup= 4.37x  correct=True
-  n= 20000  k=  5  top-k= 17.257ms  heapify= 34.534ms  fullsort= 212.635ms  speedup=12.32x  correct=True
-  n= 20000  k= 10  top-k= 18.328ms  heapify= 33.995ms  fullsort= 160.297ms  speedup= 8.75x  correct=True
-  n= 20000  k= 50  top-k= 20.749ms  heapify= 34.254ms  fullsort= 156.165ms  speedup= 7.53x  correct=True
+  n=  1000  k=  5  top-k=  0.751ms  heapify=  1.183ms  fullsort=   2.760ms  speedup= 3.67x  correct=True
+  n=  1000  k= 10  top-k=  0.724ms  heapify=  0.979ms  fullsort=   2.475ms  speedup= 3.42x  correct=True
+  n=  1000  k= 50  top-k=  1.212ms  heapify=  1.144ms  fullsort=   2.424ms  speedup= 2.00x  correct=True
+  n=  5000  k=  5  top-k=  3.802ms  heapify=  5.825ms  fullsort=  22.863ms  speedup= 6.01x  correct=True
+  n=  5000  k= 10  top-k=  5.753ms  heapify=  8.217ms  fullsort=  18.196ms  speedup= 3.16x  correct=True
+  n=  5000  k= 50  top-k=  4.070ms  heapify=  5.251ms  fullsort=  18.151ms  speedup= 4.46x  correct=True
+  n= 20000  k=  5  top-k= 21.228ms  heapify= 29.051ms  fullsort= 160.586ms  speedup= 7.56x  correct=True
+  n= 20000  k= 10  top-k= 20.382ms  heapify= 35.927ms  fullsort= 131.824ms  speedup= 6.47x  correct=True
+  n= 20000  k= 50  top-k= 16.600ms  heapify= 37.011ms  fullsort= 168.864ms  speedup=10.17x  correct=True
 
 Part B: correctness
 ----------------------------------------------------------------------
