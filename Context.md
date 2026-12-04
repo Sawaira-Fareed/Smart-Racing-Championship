@@ -2,7 +2,7 @@
 
 **Repo:** https://github.com/Sawaira-Fareed/Smart-Racing-Championship
 **Last verified commit:** `4e0dbc0` (complete implementation pushed)
-**Team:** 3 members · **Course:** Design & Analysis of Algorithms · **Deadline:** 05 Dec 2026
+**Team:** 3 members (Sawaira Fareed `24I-3043`, Ermish Tabassum `24I-3180`, Hanzala Ahsan `24I-3150`) · **Section:** `SE-C` · **Course:** Design & Analysis of Algorithms · **Deadline:** 05 Dec 2026
 
 ---
 
@@ -17,7 +17,7 @@
 - `route_cost.py` — 5-term weighted cost + 4 presets (Balanced/Speed/Economy/Safety)
 - `event_scheduler.py` — min-heap events, lazy cancellation, overlapping-effect resolution
 - `race_engine.py` — tick loop, fuel/nitro/lap/checkpoint/DNF, 3 deterministic AI
-- `scoring.py` — points table + single total comparator (wins → sum pos → best lap → racer id)
+- `scoring.py` — points table + single total comparator (`total_points` → wins → sum pos → best lap → racer id)
 - Circuits 1, 2, 3 — validated (10 CPs, 2 shortcuts, cycle, dead end each)
 
 ### 5 UI screens (functional)
@@ -31,7 +31,7 @@
 - Challenge 3: top-k 7–11× faster than full sort (n up to 20k)
 
 ### Tests
-- 50/50 pass across 5 files (`tests/test_*.py`)
+- 137/137 pass across 18 files (`tests/test_*.py`)
 
 ---
 
@@ -44,7 +44,7 @@
 | 3 | Verify exp4 6/6 pass (backtracking row patched) | 🟡 |
 | 4 | Add Track Explorer button to Main Menu (1-line) | 🟢 |
 | 5 | Technical report (15–25 pages) | 🔴 |
-| 6 | ZIP `24I-XXXX_24I-YYYY_24I-ZZZZ_Section.zip` | 🔴 |
+| 6 | ZIP `24I-3043_24I-3180_24I-3150_SE-C.zip` | 🔴 |
 | 7 | Viva prep — all 3 members explain all code | 🔴 |
 
 ---
@@ -105,9 +105,9 @@ Goal: **cleaner visual hierarchy**, no scope creep. All achievable in <1 day tot
 | Nitro bar in HUD | `drawing.py::draw_hud` | 10 min | 🟢 nice |
 | Points bar chart in Dashboard | `dashboard.py` | 15 min | 🟢 nice |
 | Gradient background on Main Menu | `main_menu.py` | 20 min | 🟢 nice |
-| Kenney sprite cars | `drawing.py::draw_racer` | 1 day | 🟡 optional |
+| Procedural Pygame rendering (all screens) | `src/utils/drawing.py` | done | High |
 
-**Do the Track Explorer button (5 min). Skip the rest unless time remains after the report.**
+**All graphics are drawn procedurally using Pygame primitive functions (`pygame.draw.circle`, `.line`, `.rect`). No external sprite or asset packs were used.**
 
 ---
 

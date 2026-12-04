@@ -47,7 +47,7 @@ Main Menu -> Championship / Quick Race -> Track Select -> Racing -> (repeat for 
 | Mandatory algorithms | 12 | yes |
 | Experimental studies | 5 | yes |
 | Advanced challenges | 3 | yes |
-| Unit tests | 50 | yes (all passing) |
+| Unit tests | 137 (18 files) | yes (all passing) |
 
 ---
 
@@ -113,10 +113,12 @@ Track Explorer
   ESC                 Back to Main Menu
 
 Racing
-  N           Fire nitro (human)
+  SPACE       Fire nitro (human)
+  R           Refuel / skip station pause
+  S           Toggle shortcut route preference
+  F           Detour to nearest active fuel station
   [ / ]       Decrease / increase sim speed (0.5x .. 8x)
   P           Pause
-  R           Restart race
   ESC         Abandon, back to Main Menu
 
 Algorithm Lab
@@ -137,7 +139,7 @@ Dashboard
 smart-racing-championship/
   run.py                       Entry point
   requirements.txt
-  README.md, Context.md, EXECUTION.md, ASSETS.md
+  README.md, Context.md, EXECUTION.md, AUDIT.md, TEAM.md
   assets/
     tracks/
       circuit_1.json           Hand-authored, 10 CPs, 2 shortcuts
@@ -184,11 +186,7 @@ smart-racing-championship/
     challenge3_live_topk.py
     results/                   5 experiment CSVs + 3 challenge reports
   tests/
-    test_graph.py
-    test_bfs_dfs.py
-    test_dijkstra_astar.py
-    test_dp_greedy.py
-    test_sorting.py
+    test_*.py (18 test files, 137 total tests)
   tools/
     generate_circuits.py       Backtracking + MST generator (optional)
     check_circuits.py          Validates all circuit JSONs
@@ -212,10 +210,7 @@ Methodology (matches spec Section 7):
 - Runtime excludes rendering, I/O
 - Correctness checked separately from timing
 
-Known documented limitation: exp4 backtracking success rate is 0/10 —
-the generator's topologies fail the strict alternative-route validator.
-Hand-authored circuits 1-3 are used instead. The generator is
-implemented and exercised; it is simply not the production path.
+Known documented note: in exp4 and Challenge 1, the backtracking generator with pruning achieves 10/10 (exp4) and 60/60 (Challenge 1) valid circuits; hand-authored circuits 1-3 are shipped for deterministic championship gameplay.
 
 ---
 
@@ -231,7 +226,7 @@ Or, if pytest is installed:
 
 pytest tests\ -v
 
-Expected: all 50 tests pass.
+Expected: all 137 tests across 18 test files pass.
 
 ---
 
@@ -241,7 +236,7 @@ python tools\check_circuits.py
 
 Expected:
 
-circuit_1.json: OK  V=19  E=30  checkpoints=10  shortcuts=2
+circuit_1.json: OK  V=19  E=29  checkpoints=10  shortcuts=2
 circuit_2.json: OK  V=19  E=28  checkpoints=10  shortcuts=2
 circuit_3.json: OK  V=21  E=30  checkpoints=10  shortcuts=2
 
@@ -260,10 +255,10 @@ Pipeline: random vertex placement -> Prim MST backbone -> extra edges ->
 backtracking placement of checkpoints/services/obstacles -> validation.
 Rejected candidates are documented in experiments/results/challenge1/.
 
-Known limitation: generator yield on strict validation is low (0/N in
-200 seeds). Hand-authored circuits 1-3 shipped instead. Generator is
-correct (rejects invalid candidates with reasons) but not the production
-path — documented honestly in the report.
+Generator pipeline produces 60/60 (100%) valid circuits on seeds 100-159
+while rejecting deliberately corrupted candidates (e.g., stripped shortcuts
+and disconnected checkpoints) with concrete reasons. Hand-authored circuits
+1-3 are shipped for deterministic championship gameplay.
 
 ### Challenge 2 — Multi-objective route planning
 
@@ -315,15 +310,15 @@ and are non-negative, each summing to 1.0.
 
 ## Team Split
 
-Member A (24I-XXXX) — Core, routing, sorting
+Sawaira Fareed (24I-3043) — Core, routing, sorting (34%)
   Owns: core/*, bfs.py, dfs.py, dijkstra.py, astar.py, merge_sort.py,
         quick_sort.py, heap_sort.py, topk.py, scoring.py, dashboard.py
 
-Member B (24I-YYYY) — Racing engine, events, AI
+Ermish Tabassum (24I-3180) — Racing engine, events, AI (33%)
   Owns: event_heap.py, event_scheduler.py, race_engine.py, ai_opponents.py,
         racing_screen.py, algorithm_lab.py
 
-Member C (24I-ZZZZ) — DP, Greedy, MST, tracks
+Hanzala Ahsan (24I-3150) — DP, Greedy, MST, tracks (33%)
   Owns: knapsack_dp.py, refuel_dp.py, knapsack_greedy.py, mst.py,
         backtracking_gen.py, validators.py, circuits 1-3
 
@@ -334,16 +329,16 @@ questions on any algorithm.
 
 ## Submission Checklist
 
-- [ ] ZIP named 24I-XXXX_24I-YYYY_24I-ZZZZ_Section.zip
+- [ ] ZIP named 24I-3043_24I-3180_24I-3150_SE-C.zip
 - [ ] Includes game, source code, assets, README
 - [ ] Includes technical report PDF
 - [ ] Includes experiments + CSVs
 - [ ] python run.py works on a clean machine
 - [ ] All 5 experiments produce CSVs
-- [ ] All 50 tests pass
+- [ ] All 137 tests pass (18 files)
 - [ ] All 3 circuits validate
 - [ ] No code copied from other groups
-- [ ] Third-party credits (Pygame, Kenney Racing Pack if used)
+- [ ] Third-party credits (Pygame under LGPL, pytest for unit testing)
 
 ---
 
@@ -382,7 +377,7 @@ Integration:
 ## License & Credits
 
 - Framework: Pygame (LGPL)
-- Optional assets: Kenney Racing Pack (CC0) — not wired in, see ASSETS.md
+- Graphics: All graphics are drawn procedurally using Pygame primitive functions (`pygame.draw.circle`, `.line`, `.rect`). No external sprite or asset packs were used.
 - All code written by the three group members
 - No code copied from other groups
 
@@ -390,7 +385,7 @@ Integration:
 
 ## Contact
 
-Group members (registration numbers to be filled before submission):
-- 24I-XXXX — Member A — core, routing, sorting
-- 24I-YYYY — Member B — engine, events, AI
-- 24I-ZZZZ — Member C — DP, greedy, MST, tracks
+Group members (Section `SE-C`):
+- `24I-3043` — Sawaira Fareed — core, routing, sorting
+- `24I-3180` — Ermish Tabassum — engine, events, AI
+- `24I-3150` — Hanzala Ahsan — DP, greedy, MST, tracks

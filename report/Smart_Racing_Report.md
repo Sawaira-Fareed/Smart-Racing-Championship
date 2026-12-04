@@ -1,21 +1,21 @@
 # Smart Racing Championship
-## Design and Analysis of Algorithms — [PLACEHOLDER: Section]
+## Design and Analysis of Algorithms — Section SE-C
 
-**Technical Report**
+**Technical Report (Markdown Companion — Formal Deliverable: `report/Smart_Racing_Report.docx` / `report/technical_report.pdf`)**
 
 **Group Members:**
 
 | Name | Registration Number | Contribution % |
 |------|---------------------|----------------|
-| [PLACEHOLDER: Member 1 Name] | 24I-XXXX | [PLACEHOLDER: e.g., 34%] |
-| [PLACEHOLDER: Member 2 Name] | 24I-YYYY | [PLACEHOLDER: e.g., 33%] |
-| [PLACEHOLDER: Member 3 Name] | 24I-ZZZZ | [PLACEHOLDER: e.g., 33%] |
+| Sawaira Fareed | 24I-3043 | 34% |
+| Ermish Tabassum | 24I-3180 | 33% |
+| Hanzala Ahsan | 24I-3150 | 33% |
 
-**Submission Date:** [PLACEHOLDER: Submission Date, e.g., 05 December 2026]  
-**Course Instructor:** [PLACEHOLDER: Instructor Name]  
+**Submission Date:** 05 December 2026  
+**Course Section:** SE-C  
 **Repository:** https://github.com/Sawaira-Fareed/Smart-Racing-Championship
 
-> **Document Notes for Finalization:** Search this document for `[PLACEHOLDER:`, `[SCREENSHOT:`, and `[CHART:` to insert group member credentials, captured GUI/terminal screenshots, and plotted figures before final submission.
+> **Note:** All GUI screenshots, terminal execution captures, analytical charts, and CSV datasets referenced below are stored under `report/screenshots/`, `report/terminal/`, `report/charts/`, and `experiments/results/`, and are compiled into the formatted Times New Roman all-black deliverables `report/Smart_Racing_Report.docx` and `report/technical_report.pdf`.
 
 \newpage
 
@@ -114,7 +114,7 @@ The repository is cleanly layered into decoupled packages under the project root
 
 ### 3.2 Screen Navigation Flow
 
-[CHART: State machine diagram — Main Menu -> Circuit Select -> Track Explorer -> Racing Screen -> Championship Dashboard (and Main Menu -> Track Explorer / Algorithm Lab) — source: run.py]
+![State Machine Diagram](charts/C2_state_machine.png)
 
 1. **Screen 1 — Main Menu (`src/ui/main_menu.py`):** Provides mode selection (`Championship`, `Quick Race`, `Track Explorer`, `Algorithm Lab`, `Instructions & Rules` modal, and `Quit`).
 2. **Circuit Select (`src/ui/circuit_select.py`):** Intermediate selector invoked when launching Championship or Quick Race modes to pick among `circuit_1.json`, `circuit_2.json`, and `circuit_3.json`.
@@ -123,9 +123,13 @@ The repository is cleanly layered into decoupled packages under the project root
 5. **Screen 4 — Algorithm Lab (`src/ui/algorithm_lab.py`):** Interactive step-by-step visualizer for all 14 algorithms (`BFS`, `DFS`, `Dijkstra`, `A*`, `Event Heap`, `Knapsack DP`, `Refuel DP`, `Greedy`, `Prim MST`, `Backtracking`, `Merge Sort`, `Quick Sort`, `Heap Sort`, `Top-k`), with Play/Pause, Step Back/Forward, Reset, Speed controls, and a fixed bottom diagnostic panel.
 6. **Screen 5 — Championship Dashboard (`src/ui/dashboard.py`):** Displays the championship standings table (cycled dynamically between Merge Sort, Quick Sort, and Heap Sort via `TAB`) alongside a live Top-k podium view (`top_k` with `+`/`-` adjustment for $k$).
 
-[SCREENSHOT: Main Menu and Track Explorer screens — run `python run.py` in terminal, capture Main Menu first, then select Quick Race -> Circuit 1 to capture Track Explorer showing BFS/Dijkstra/A* paths and the Plan Resources modal]
+![Main Menu Screen](screenshots/A1_main_menu.png)
 
-[SCREENSHOT: Championship Dashboard screen — run `python run.py`, complete a 3-race Championship, and capture the Dashboard showing the sorted standings table and live Top-k podium]
+![Track Explorer Screen](screenshots/A3_track_explorer.png)
+
+![Plan Resources Modal](screenshots/A4_plan_resources.png)
+
+![Championship Dashboard Screen](screenshots/A7_dashboard.png)
 
 ### 3.3 Race Loop (Plan -> Race -> Review)
 
@@ -608,7 +612,7 @@ Per Spec Section 2.1, *"The Algorithm Lab must call the same algorithm implement
 
 **Overlapping Effects & Expiry:** Each edge maintains `active_effects[edge_id]: list[ActiveEffect]` and `_active_blockers[edge_id]: set[int]`. Temporary events schedule a deterministic expiry event (`trigger_time + duration`, `payload={"restore_of": ev.event_id, "is_expiry": True}`). When one effect expires, `_handle_expiry()` removes **only** that `event_id` and recomputes effective edge state via `_recompute_edge()` (`difficulty = clamp(base + max(deltas), 1, 5)`, `speed_multiplier = min(multipliers)`), ensuring still-active overlapping hazards remain intact.
 
-[SCREENSHOT: Live Racing Screen mid-race — capture `python run.py` during a race showing cars moving, HUD fuel/nitro, and active event ticker]
+![Live Racing Screen](screenshots/A5_racing_mid_race.png)
 
 \newpage
 
@@ -616,7 +620,7 @@ Per Spec Section 2.1, *"The Algorithm Lab must call the same algorithm implement
 
 ### 7.1 Test Suite Overview
 
-The automated test suite comprises **137 tests across 18 test modules** under `tests/`, all passing (`137 passed in 1.73s` via `pytest tests/ -v`):
+The automated test suite comprises **137 tests across 18 test modules** under `tests/`, all passing (`137 passed in 2.81s` via `pytest tests/ -v`):
 
 | Test File | Count | What It Covers |
 |---|---|---|
@@ -652,7 +656,9 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 
 ### 7.3 Automated Test Execution Evidence
 
-[SCREENSHOT: Terminal output of `pytest tests/ -v` showing `137 passed` and `python tools/check_circuits.py` showing 3 `OK` circuits]
+![Pytest 137 Passing Tests](terminal/D1_pytest_all137.png)
+
+![Check Circuits Validation](terminal/D2_check_circuits.png)
 
 \newpage
 
@@ -661,7 +667,7 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 ### 8.1 Experiment 1 — BFS and DFS (`experiments/exp1_bfs_dfs.py`)
 
 1. **Objective:** Measure runtime and traversal counters (`visited`, `examined_edges`, `back_edges`) for BFS and DFS across sparse and dense graphs; verify BFS minimum-edge-count and DFS cycle detection.
-2. **Hardware/Software Environment:** Windows ([PLACEHOLDER: Windows version & RAM]), Python `3.10.11`, Intel(R) Core(TM) i5-4300U CPU @ 1.90GHz (2 cores / 4 logical processors).
+2. **Hardware/Software Environment:** Microsoft Windows 10 Pro (8 GB RAM / 7.68 GB usable), Python `3.12.10`, Intel(R) Core(TM) i5-6300U CPU @ 2.40GHz (2 cores / 4 logical processors).
 3. **Input Generation Method:** `experiments/common.py:make_graph(V, E, seed)` constructs a connected random spanning tree of $V-1$ edges and adds random unique edges up to $E$ (with `edge.distance >= euclidean`).
 4. **Dataset Sizes:** 6 graph sizes: `sparse_small` (50, 75), `sparse_medium` (200, 300), `sparse_large` (500, 750), `dense_small` (50, 200), `dense_medium` (200, 800), `dense_large` (500, 2000).
 5. **Procedure:** 2 warm-up runs followed by 5 timed runs per graph using `time.perf_counter()`, excluding rendering, graph generation, and CSV I/O. Correctness checked separately on a known 5-vertex triangle+tail graph.
@@ -670,16 +676,16 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 
 | Graph | V | E | BFS mean ± std (ms) | BFS Visited | BFS Examined | BFS Hops | DFS mean ± std (ms) | DFS Cycle | DFS Back Edges |
 |---|---|---|---|---|---|---|---|---|---|
-| `sparse_small` | 50 | 75 | 0.063 ± 0.002 | 38 | 62 | 2 | 0.206 ± 0.078 | True | 26 |
-| `sparse_medium` | 200 | 300 | 0.576 ± 0.277 | 180 | 431 | 4 | 1.119 ± 0.544 | True | 101 |
-| `sparse_large` | 500 | 750 | 0.497 ± 0.061 | 263 | 432 | 4 | 3.943 ± 1.169 | True | 251 |
-| `dense_small` | 50 | 200 | 0.383 ± 0.110 | 50 | 378 | 2 | 0.517 ± 0.251 | True | 151 |
-| `dense_medium` | 200 | 800 | 2.218 ± 0.423 | 200 | 1519 | 3 | 2.406 ± 0.548 | True | 601 |
-| `dense_large` | 500 | 2000 | 3.203 ± 0.270 | 500 | 3528 | 4 | 4.757 ± 0.297 | True | 1501 |
+| `sparse_small` | 50 | 75 | 0.17 ± 0.004 | 50 | 149 | 5 | 0.296 ± 0.166 | True | 26 |
+| `sparse_medium` | 200 | 300 | 0.128 ± 0.002 | 70 | 94 | 2 | 1.637 ± 0.816 | True | 101 |
+| `sparse_large` | 500 | 750 | 2.588 ± 0.344 | 490 | 1400 | 6 | 1.653 ± 0.233 | True | 251 |
+| `dense_small` | 50 | 200 | 0.104 ± 0.006 | 39 | 88 | 1 | 0.489 ± 0.167 | True | 151 |
+| `dense_medium` | 200 | 800 | 1.0 ± 0.006 | 199 | 1224 | 3 | 2.072 ± 1.357 | True | 601 |
+| `dense_large` | 500 | 2000 | 1.473 ± 0.045 | 495 | 2634 | 3 | 6.737 ± 2.033 | True | 1501 |
 
-[CHART: Bar/line chart — BFS & DFS runtime vs (V + E) showing linear O(V + E) scaling — data in `experiments/results/exp1_bfs_dfs.csv`]
+![BFS and DFS Scaling Chart](charts/C3_bfs_dfs_time.png)
 
-8. **Interpretation:** Runtime and examined-edge counts grow proportionally with $V + E$. On `dense_large` ($V=500, E=2000$, undirected so $2E = 4000$ adjacency entries), BFS examined 3528 directed adjacency entries before hitting target, and DFS consistently identified $E - (V - 1)$ cycle back edges (e.g., $2000 - 499 = 1501$ on `dense_large`). BFS early-exits upon popping `target`, explaining why `sparse_large` (263 visited, 0.497 ms) ran faster than `sparse_medium` when the randomly sampled target was nearer in hop count.
+8. **Interpretation:** DFS runtime scales linearly with $V + E$, rising from `0.296 ms` (`V=50, E=75`) to `6.737 ms` (`V=500, E=2000`), and consistently detects $E - (V - 1)$ back edges on every connected graph (e.g., $2000 - 499 = 1501$ on `dense_large`). BFS terminates early upon popping `target`, explaining why `sparse_medium` (70 visited, 2 hops, `0.128 ms`) exited much earlier than `dense_large` (495 visited, 3 hops, `1.473 ms`).
 9. **Limitations & Conclusion:** Sub-millisecond measurements at $V \le 500$ experience OS timer jitter, and `exp1_bfs_dfs.py` uses `hash(name)` for graph seeds (making target hop distance vary per run). Overall, the data confirms theoretical $\Theta(V + E)$ traversal behavior.
 
 ---
@@ -696,19 +702,19 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 
 | Case | V | E | Dijkstra ms | A* ms | Dijkstra Exp | A* Exp | Dijkstra Heap Ops | A* Heap Ops | Cost (Dij / A*) | Match |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `sparse_small` | 50 | 75 | 0.431 | 0.389 | 38 | 29 | 87 | 72 | 2.483809 / 2.483809 | True |
-| `sparse_medium` | 200 | 300 | 2.304 | 2.436 | 194 | 177 | 429 | 407 | 4.86463 / 4.86463 | True |
-| `dense_small` | 50 | 200 | 0.311 | 0.189 | 9 | 4 | 52 | 31 | 0.767658 / 0.767658 | True |
-| `dense_medium` | 200 | 800 | 4.998 | 4.313 | 195 | 114 | 504 | 395 | 2.559433 / 2.559433 | True |
+| `sparse_small` | 50 | 75 | 0.309 | 0.28 | 38 | 29 | 87 | 72 | 2.483809 / 2.483809 | True |
+| `sparse_medium` | 200 | 300 | 2.801 | 1.688 | 194 | 177 | 429 | 407 | 4.86463 / 4.86463 | True |
+| `dense_small` | 50 | 200 | 0.239 | 0.142 | 9 | 4 | 52 | 31 | 0.767658 / 0.767658 | True |
+| `dense_medium` | 200 | 800 | 4.207 | 3.122 | 195 | 114 | 504 | 395 | 2.559433 / 2.559433 | True |
 | `source_eq_target` | 30 | 50 | 0 | 0 | 1 | 1 | 2 | 2 | 0.0 / 0.0 | True |
 | `blocked_edges` | 30 | 50 | 0 | 0 | 29 | 18 | 63 | 51 | 2.361272 / 2.361272 | True |
 | `unreachable_target` | 6 | 6 | 0 | 0 | 3 | 3 | 6 | 6 | inf / inf | True |
 | `equal_cost_paths` | 4 | 4 | 0 | 0 | 4 | 4 | 8 | 8 | 10.0 / 10.0 | True |
 | `zero_weight_edges` | 4 | 5 | 0 | 0 | 4 | 4 | 9 | 9 | 0.6 / 0.6 | True |
 
-[CHART: Grouped bar chart — Expanded vertices and heap operations for Dijkstra vs. A* — data in `experiments/results/exp2_dijkstra_astar.csv`]
+![Dijkstra vs A* Expanded Vertices and Heap Ops](charts/C4_dij_astar_expanded.png)
 
-8. **Interpretation:** A* matches Dijkstra's optimal cost across **all 9/9 cases** (`cost_match=True`), including `unreachable_target` (`inf`, no exception), `equal_cost_paths` (two distinct paths `0-1-3` and `0-2-3` both at `cost=10.0`), and `zero_weight_edges` (terminating cleanly on a zero-cost cycle `0-1-2-0`). In `dense_medium`, A* expanded **114 vs. 195** vertices (**41.5% reduction**) and reduced heap operations from **504 to 395**; in `dense_small`, A* expanded **4 vs. 9** vertices (**55.6% reduction**). Under the `balanced` preset, $w_d = 0.2$ makes the distance lower-bound heuristic modest, so on `sparse_medium` A* still trims expansions (`177` vs. `194`) while paying slight per-node `math.hypot` overhead.
+8. **Interpretation:** A* matches Dijkstra's optimal cost across **all 9/9 cases** (`cost_match=True`), including `unreachable_target` (`inf`, no exception), `equal_cost_paths` (two distinct paths `0-1-3` and `0-2-3` both at `cost=10.0`), and `zero_weight_edges` (terminating cleanly on a zero-cost cycle `0-1-2-0`). In `dense_medium`, A* expanded **114 vs. 195** vertices (**41.5% reduction**) and reduced heap operations from **504 to 395**; in `dense_small`, A* expanded **4 vs. 9** vertices (**55.6% reduction**). On `sparse_medium`, A* trimmed expansions (`177` vs. `194`) and cut mean runtime (`1.688 ms` vs. `2.801 ms`).
 9. **Limitations & Conclusion:** Synthetic graphs enforce `edge.distance >= euclidean` explicitly; if a synthetic generator violates that precondition, A* can become inadmissible. When admissibility holds, A* achieves identical optimality to Dijkstra with fewer expansions.
 
 ---
@@ -731,13 +737,13 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 | `spec_ABC` | 3 | 10 | **48** | **30** | 48 | True | **False** | 0 | 0 | **37.5%** |
 | `team_1` | 4 | 8 | 22 | 22 | 22 | True | True | 0 | 0 | 0.0% |
 | `team_2` | 4 | 10 | **41** | **29** | 41 | True | **False** | 0 | 0 | **29.27%** |
-| `perf_n50_B100` | 50 | 100 | 671 | 671 | N/A | N/A | N/A | 1.648 | 0.047 | 0.0% |
-| `perf_n100_B500` | 100 | 500 | 2025 | 2025 | N/A | N/A | N/A | 21.241 | 0.099 | 0.0% |
-| `perf_n200_B1000` | 200 | 1000 | **3871** | **3870** | N/A | N/A | N/A | 78.713 | 0.192 | 0.03% |
+| `perf_n50_B100` | 50 | 100 | 671 | 671 | N/A | N/A | N/A | 0.917 | 0.025 | 0.0% |
+| `perf_n100_B500` | 100 | 500 | 2025 | 2025 | N/A | N/A | N/A | 15.779 | 0.059 | 0.0% |
+| `perf_n200_B1000` | 200 | 1000 | **3871** | **3870** | N/A | N/A | N/A | 54.458 | 0.189 | 0.03% |
 
-[CHART: Line chart — DP O(mB) vs Greedy O(m log m) runtime across (n, B) — data in `experiments/results/exp3_dp_greedy.csv`]
+![Knapsack DP vs Greedy Suboptimality & Scaling](charts/C5_dp_greedy_gap.png)
 
-8. **Interpretation:** DP matched exhaustive search across **100%** of small test cases. Both `spec_ABC` (DP `48` vs. Greedy `30`, **37.5% gap**) and `team_2` (zero-cost item `+5` taken first, then ratio `4.0` item `(6,24)` blocks pair `(5,18)+(5,18)`, yielding `29` vs. DP `41`, **29.27% gap**) prove Greedy can be strictly suboptimal, while `perf_n200_B1000` also exhibits a small gap (`3871` vs. `3870`). Runtime clearly reflects pseudo-polynomial $\Theta(n B)$ scaling for DP (`1.65 -> 21.24 -> 78.71 ms`, roughly scaling with $n \cdot B$ from $5{,}000 \to 50{,}000 \to 200{,}000$ states) versus $\Theta(n \log n)$ for Greedy (`0.047 -> 0.099 -> 0.192 ms`).
+8. **Interpretation:** DP matched exhaustive search across **100%** of small test cases. Both `spec_ABC` (DP `48` vs. Greedy `30`, **37.5% gap**) and `team_2` (zero-cost item `+5` taken first, then ratio `4.0` item `(6,24)` blocks pair `(5,18)+(5,18)`, yielding `29` vs. DP `41`, **29.27% gap**) prove Greedy can be strictly suboptimal, while `perf_n200_B1000` also exhibits a small gap (`3871` vs. `3870`). Runtime clearly reflects pseudo-polynomial $\Theta(n B)$ scaling for DP (`0.917 -> 15.779 -> 54.458 ms`, roughly scaling with $n \cdot B$ from $5{,}000 \to 50{,}000 \to 200{,}000$ states) versus $\Theta(n \log n)$ for Greedy (`0.025 -> 0.059 -> 0.189 ms`).
 9. **Limitations & Conclusion:** DP is pseudo-polynomial in integer budget $B$; if $B > 10^4$, greedy or coarser budget discretization is faster. For typical route planning ($B \le 100$), DP finishes in $< 2\text{ ms}$ with guaranteed optimality.
 
 ---
@@ -756,11 +762,11 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 
 | $n$ | Insert mean ± std (ms) | Extract mean ± std (ms) | Insert Ops | Extract Ops | Notes |
 |---|---|---|---|---|---|
-| 100 | 0.0728 ± 0.0047 | 0.1293 ± 0.0099 | 100 | 100 | sift ops not instrumented |
-| 500 | 0.5116 ± 0.2026 | 1.5310 ± 1.3072 | 500 | 500 | sift ops not instrumented |
-| 1000 | 1.2821 ± 0.6291 | 2.1549 ± 0.7376 | 1000 | 1000 | sift ops not instrumented |
-| 5000 | 6.8780 ± 0.5758 | 10.4773 ± 2.0767 | 5000 | 5000 | sift ops not instrumented |
-| 10000 | 12.9755 ± 2.8746 | 25.7389 ± 2.0155 | 10000 | 10000 | sift ops not instrumented |
+| 100 | 0.0811 ± 0.0016 | 0.1510 ± 0.0211 | 100 | 100 | sift ops not instrumented |
+| 500 | 0.2168 ± 0.0049 | 0.4289 ± 0.0074 | 500 | 500 | sift ops not instrumented |
+| 1000 | 0.6853 ± 0.4192 | 0.9772 ± 0.1902 | 1000 | 1000 | sift ops not instrumented |
+| 5000 | 3.0691 ± 0.1511 | 9.0443 ± 1.0784 | 5000 | 5000 | sift ops not instrumented |
+| 10000 | 6.9703 ± 1.2272 | 16.6766 ± 2.9007 | 10000 | 10000 | sift ops not instrumented |
 
 **Correctness (`exp4_events_mst.csv` — 9/9 PASS):**
 
@@ -776,9 +782,9 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 | `overlapping_effects_expire_independently` | `t=16 diff=3.0 spd=1.0; t=21 diff=1.0 open` | `t=16 diff=3.0 spd=1.0; t=21 diff=1.0 open` | True |
 | `lazy_cancel_1000_events` | `pop_count=500, empty_pop=None` | `pop_count=500, empty_pop=None` | True |
 
-[CHART: Line chart — EventHeap insert and extract time vs n (n = 100..10000) — data in `experiments/results/exp4_heap_timing.csv`]
+![EventHeap Scaling Chart](charts/C9_event_heap_timing.png)
 
-8. **Interpretation:** All 9 correctness tests pass. Scaling $100 \times$ from $n=100$ to $n=10{,}000$ increases insert time from `0.0728 ms` to `12.9755 ms` (~$178\times$) and extract time from `0.1293 ms` to `25.7389 ms` (~$199\times$), consistent with $O(n \log n)$ growth ($\frac{10000 \log_2 10000}{100 \log_2 100} \approx 200\times$). Overlapping temporary hazards (`oil_spill` 20s + `speed_restriction` 15s on edge 5) expire independently at `t=16` and `t=21`, and lazy deletion skips 500 cancelled events out of 1000 cleanly.
+8. **Interpretation:** All 9 correctness tests pass. Scaling $100 \times$ from $n=100$ to $n=10{,}000$ increases insert time from `0.0811 ms` to `6.9703 ms` (~$86\times$) and extract time from `0.1510 ms` to `16.6766 ms` (~$110\times$), matching $O(n \log n)$ asymptotics modulo Python interpreter loop overhead. Overlapping temporary hazards (`oil_spill` 20s + `speed_restriction` 15s on edge 5) expire independently at `t=16` and `t=21`, and lazy deletion skips 500 cancelled events out of 1000 cleanly.
 9. **Limitations & Conclusion:** `EventHeap` wraps Python's C-level `heapq` without exposing internal sift comparison counters, so exact sift counts are not instrumented. Amortized $O(\log n)$ priority queue operations handle thousands of events in tens of milliseconds, far exceeding live race needs.
 
 ---
@@ -800,33 +806,35 @@ The automated test suite comprises **137 tests across 18 test modules** under `t
 | `agree_{random,sorted,reverse,duplicates}_{merge,quick,heap}` (12 rows) | 500 | merge / quick / heap | 0 | 0 | **True** (all 12) |
 | `tie_breaker` | 3 | reference | 0 | 0 | **True** |
 | `topk_{5,10,50}` (3 rows) | 1000 | `topk_size_k` | 0 | 5 / 10 / 50 | **True** (all 3) |
-| `perf_merge_n1000` | 1000 | merge | 8.789 ± 1.157 | 0 | True |
-| `perf_quick_n1000` | 1000 | quick | 9.929 ± 1.373 | 0 | True |
-| `perf_heap_n1000` | 1000 | heap | 15.045 ± 1.971 | 0 | True |
-| `perf_topk_k10_n1000` / `k100` | 1000 | topk | 1.839 ± 0.714 / 2.990 ± 1.015 | 10 / 100 | True |
-| `perf_merge_n10000` | 10000 | merge | 137.604 ± 4.188 | 0 | True |
-| `perf_quick_n10000` | 10000 | quick | **134.585 ± 4.329** | 0 | True |
-| `perf_heap_n10000` | 10000 | heap | 225.366 ± 40.314 | 0 | True |
-| `perf_topk_k10_n10000` | 10000 | topk | **1.045 ± 0.196** | 10 | True |
-| `perf_topk_k100_n10000` | 10000 | topk | **2.596 ± 0.776** | 100 | True |
+| `perf_merge_n1000` | 1000 | merge | 4.799 ± 0.865 | 0 | True |
+| `perf_quick_n1000` | 1000 | quick | 4.879 ± 1.026 | 0 | True |
+| `perf_heap_n1000` | 1000 | heap | 6.419 ± 1.223 | 0 | True |
+| `perf_topk_k10_n1000` / `k100` | 1000 | topk | 0.804 ± 0.306 / 1.303 ± 0.003 | 10 / 100 | True |
+| `perf_merge_n10000` | 10000 | merge | 89.867 ± 30.416 | 0 | True |
+| `perf_quick_n10000` | 10000 | quick | **82.845 ± 8.474** | 0 | True |
+| `perf_heap_n10000` | 10000 | heap | 154.679 ± 69.300 | 0 | True |
+| `perf_topk_k10_n10000` | 10000 | topk | **0.541 ± 0.006** | 10 | True |
+| `perf_topk_k100_n10000` | 10000 | topk | **1.772 ± 0.692** | 100 | True |
 
 **Challenge 3 Top-k Scaling (`challenge3_live_topk.csv` — 9/9 `correctness=True`):**
 
 | $n$ | $k$ | `top_k` (ms) | `top_k_by_heapify` (ms) | Full Sort (ms) | Speedup (Full / `top_k`) | Correctness |
 |---|---|---|---|---|---|---|
-| 1000 | 5 | 0.969 | 1.288 | 8.895 | 9.18× | True |
-| 1000 | 10 | 2.407 | 2.598 | 8.009 | 3.33× | True |
-| 1000 | 50 | 4.013 | 4.377 | 7.511 | 1.87× | True |
-| 5000 | 5 | 5.742 | 7.436 | 28.328 | 4.93× | True |
-| 5000 | 10 | 15.592 | 6.601 | 37.925 | 2.43× | True |
-| 5000 | 50 | 6.108 | 6.409 | 26.723 | 4.37× | True |
-| 20000 | 5 | 17.257 | 34.534 | 212.635 | **12.32×** | True |
-| 20000 | 10 | 18.328 | 33.995 | 160.297 | **8.75×** | True |
-| 20000 | 50 | 20.749 | 34.254 | 156.165 | **7.53×** | True |
+| 1000 | 5 | 0.4999 | 1.4775 | 2.3773 | 4.76× | True |
+| 1000 | 10 | 0.5201 | 1.1686 | 2.5512 | 4.91× | True |
+| 1000 | 50 | 0.8197 | 1.2851 | 2.8493 | 3.48× | True |
+| 5000 | 5 | 2.419 | 4.4426 | 19.1675 | 7.92× | True |
+| 5000 | 10 | 2.8623 | 4.5413 | 18.9929 | 6.64× | True |
+| 5000 | 50 | 3.8391 | 6.5161 | 18.4797 | 4.81× | True |
+| 20000 | 5 | 11.0396 | 20.2144 | 92.7183 | 8.40× | True |
+| 20000 | 10 | 12.8904 | 21.1293 | 140.8153 | **10.92×** | True |
+| 20000 | 50 | 14.3144 | 20.6859 | 96.2993 | 6.73× | True |
 
-[CHART: Runtime comparison across Merge Sort, Quick Sort, Heap Sort, and Top-k — data in `experiments/results/exp5_sorting.csv` and `experiments/results/challenge3_live_topk.csv`]
+![Sorting vs Top-k Chart](charts/C6_sorting_vs_n.png)
 
-8. **Interpretation:** All three sorts and both top-$k$ variants agree 100% under `championship_comparator` across every distribution and tie-breaker. At $n=10{,}000$, Quick Sort (`134.6 ms`) slightly edges Merge Sort (`137.6 ms`), while Heap Sort (`225.4 ms`) is slower in CPython due to Python-level comparator calls inside `_sift_down`. In Challenge 3, `top_k` achieves up to **12.32× speedup** at $n=20{,}000, k=5$ (`17.26 ms` vs. `212.64 ms`) because $\log_2 k \ll \log_2 n$.
+![Challenge 3 Top-k Speedup Chart](charts/C7_topk_speedup.png)
+
+8. **Interpretation:** All three sorts and both top-$k$ variants agree 100% under `championship_comparator` across every distribution and tie-breaker. At $n=10{,}000$, Quick Sort (`82.845 ms`) slightly edges Merge Sort (`89.867 ms`), while Heap Sort (`154.679 ms`) is slower in CPython due to Python-level comparator calls inside `_sift_down`. In Challenge 3, `top_k` achieves up to **10.92× speedup** at $n=20{,}000, k=10$ (`12.89 ms` vs. `140.82 ms`) because $\log_2 k \ll \log_2 n$.
 9. **Limitations & Conclusion:** Note that in `exp5_sorting.py`, `perf_topk_*` benchmarks are run on the 1000-entry `big` array across both `n=1000` and `n=10000` rows, whereas `challenge3_live_topk.py` explicitly benchmarks `top_k` and `top_k_by_heapify` on full `n=1000..20000` arrays with per-run correctness assertions. Both confirm $\Theta(n \log k)$ dominance whenever $k \ll n$.
 
 \newpage
@@ -845,9 +853,9 @@ All three Section 8 advanced challenges have been implemented and verified:
    - Part B sweeps `w_t`, `w_f`, and `w_r` from `0.05` to `0.90` on a competing 2-route synthetic graph and records three clean route-switching thresholds.
    - Part C documents three fundamental limitations of linear scalarization: **incommensurability** of physical units, **loss of the Pareto frontier**, and **encoded prior knowledge** in fixed preset vectors.
 3. **Challenge 3 — Efficient Live Championship Analytics (`experiments/challenge3_live_topk.py`):**
-   - Benchmarks size-$k$ heap (`top_k`), `top_k_by_heapify`, and full sort (`standings_sorted[:k]`) for $n \in \{1000, 5000, 20000\}$ and $k \in \{5, 10, 50\}$, reporting **1.87×–12.32×** speedups with **9/9** `correctness=True` assertions (`All correctness checks PASSED` in `experiments/results/challenge3/challenge3_report.txt`).
+   - Benchmarks size-$k$ heap (`top_k`), `top_k_by_heapify`, and full sort (`standings_sorted[:k]`) for $n \in \{1000, 5000, 20000\}$ and $k \in \{5, 10, 50\}$, reporting **3.48×–10.92×** speedups with **9/9** `correctness=True` assertions (`All correctness checks PASSED` in `experiments/results/challenge3/challenge3_report.txt`).
 
-[SCREENSHOT: Algorithm Lab showing Top-k side-by-side horizontal heap arrays and fixed bottom diagnostic panel — capture from `python run.py` -> Algorithm Lab -> Top-k]
+![Algorithm Lab Top-k Retrieval](screenshots/A6b_algorithm_lab_topk.png)
 
 ### 9.2 Known Limitations
 
@@ -856,7 +864,7 @@ All three Section 8 advanced challenges have been implemented and verified:
 - **Procedural Rendering:** All visuals use `pygame.draw` primitives rather than external sprite sheets (per spec emphasis on algorithms over graphics).
 - **Deterministic Non-ML Opponents:** AI opponents follow fixed heuristic strategies (`fixed_main`, `shortcut_prefer`, `shortest_distance`) without adaptive learning, as required by the specification.
 - **Timing Floor & Uninstrumented Sift Ops:** Sub-millisecond Python `perf_counter()` measurements reflect OS scheduling variance, and `EventHeap` wraps `heapq` without exposing internal sift comparison counts.
-- [PLACEHOLDER: Add any additional observations discovered during final manual GUI playtest]
+- **Dashboard Footer Label (`src/ui/dashboard.py:255`):** The static footer string omits `Points ↓ ->` before `Wins ↓`, even though `championship_comparator` in `src/game/scoring.py` sorts by `total_points` descending first.
 
 ### 9.3 Future Improvements
 
@@ -879,9 +887,8 @@ All critical specification requirements have been verified rigorously: `champion
 - [1] Course Specification: *Smart Racing Championship — The Algorithmic Racing Challenge*, Design and Analysis of Algorithms, 2026.
 - [2] T. H. Cormen, C. E. Leiserson, R. L. Rivest, and C. Stein, *Introduction to Algorithms*, 3rd ed., MIT Press, 2009.
 - [3] Pygame Documentation: https://www.pygame.org/docs/
-- [4] Python 3.10.11 Official Documentation (`heapq`, `collections.deque`, `functools.cmp_to_key`): https://docs.python.org/3.10/
-- [5] [PLACEHOLDER: Acknowledge any optional external asset packs if added before submission, e.g., Kenney Racing Pack CC0]
+- [4] Python 3.12 Official Documentation (`heapq`, `collections.deque`, `functools.cmp_to_key`): https://docs.python.org/3.12/
 
 ### 10.3 Acknowledgements
 
-[PLACEHOLDER: Acknowledge course instructor, teaching assistants, and permitted third-party libraries (Pygame under LGPL, pytest for unit testing).]
+We thank our Design & Analysis of Algorithms course faculty for designing the Smart Racing Championship problem specification, and acknowledge the open-source Python ecosystem—specifically Pygame (LGPL) for procedural 2D rendering, `pytest` for automated verification, and Matplotlib for empirical plotting. All visuals are rendered procedurally using Pygame drawing primitives without external sprite packs.
