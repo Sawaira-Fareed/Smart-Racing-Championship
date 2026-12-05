@@ -30,21 +30,28 @@ class BFSResult:
 
 
 def bfs(graph: Graph, start: int, target: int | None = None,
-        trace: bool = False) -> BFSResult:
+        trace: bool | list | None = False) -> BFSResult:
     if start not in graph.vertices:
         raise ValueError(f"BFS: unknown start vertex {start}")
     if target is not None and target not in graph.vertices:
         raise ValueError(f"BFS: unknown target vertex {target}")
+
+    record_list = isinstance(trace, list)
+    record_bool = bool(trace) and not record_list
 
     visited: set[int] = {start}
     depth: dict[int, int] = {start: 0}
     parent: dict[int, tuple[int | None, int | None]] = {start: (None, None)}
     queue: deque[int] = deque([start])
     examined_edges = 0
-    trace_list: list[tuple[int, int]] = [(start, 0)] if trace else []
+    trace_list: list[tuple[int, int]] = [(start, 0)] if record_bool else []
+    if record_list:
+        trace.append(("init", {start: 0}, set()))
 
     while queue:
         current = queue.popleft()
+        if record_list:
+            trace.append(("pop", current, depth[current], set(visited), list(queue)))
         if target is not None and current == target:
             break
         for nb, eid in graph.neighbors(current):
@@ -54,8 +61,10 @@ def bfs(graph: Graph, start: int, target: int | None = None,
                 depth[nb] = depth[current] + 1
                 parent[nb] = (current, eid)
                 queue.append(nb)
-                if trace:
+                if record_bool:
                     trace_list.append((nb, depth[nb]))
+                elif record_list:
+                    trace.append(("relax", current, nb, depth[nb]))
 
     # reconstruct path if target given and reached
     path: list[int] = []
@@ -69,6 +78,13 @@ def bfs(graph: Graph, start: int, target: int | None = None,
         path.reverse()
 
     edge_count = max(0, len(path) - 1) if path else 0
+    if record_list:
+        final_dist = (
+            depth[target]
+            if (target is not None and reachable)
+            else (max(depth.values(), default=0) if target is None else float("inf"))
+        )
+        trace.append(("done", list(path), final_dist))
 
     return BFSResult(
         start=start,

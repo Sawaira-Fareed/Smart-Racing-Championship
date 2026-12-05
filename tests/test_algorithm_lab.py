@@ -230,3 +230,114 @@ def test_top_k_and_heapify_produce_same_result_with_trace():
             assert [e.racer_id for e in extracted_prefix] == [
                 e.racer_id for e in res_topk[:len(extracted_prefix)]
             ]
+
+
+# ---------------------------------------------------------------------
+# 7. Top-k canvas box rects stay strictly inside canvas bounds (20 entries)
+# ---------------------------------------------------------------------
+def test_topk_canvas_boxes_within_bounds():
+    pygame.init()
+    screen = pygame.display.set_mode((1280, 800))
+    g, cfg = load_track("assets/tracks/circuit_1.json")
+    lab = AlgorithmLab(screen, g, cfg)
+
+    topk_idx = next(i for i, a in enumerate(ALGO_LIST) if a[0] == "Top-k")
+    lab.algo_idx = topk_idx
+    lab._build_trace()
+
+    # Step through heapify frame (20 entries) and final frame
+    for step_idx in range(len(lab.trace)):
+        lab.step = step_idx
+        lab._draw_topk_canvas()
+        assert len(lab.topk_box_rects) > 0
+        for rect in lab.topk_box_rects:
+            assert lab.canvas_inner_rect.contains(rect), (
+                f"Box {rect} outside canvas {lab.canvas_inner_rect} at step {step_idx}"
+            )
+    # Also verify diagnostic panel is strictly below animation canvas (no overlap)
+    assert lab.stats_rect.top >= lab.canvas_card_rect.bottom
+
+
+# ---------------------------------------------------------------------
+# 8. BFS / Dijkstra / A* step-by-step traces and trace=None equivalence
+# ---------------------------------------------------------------------
+def _sample_graph_for_traces():
+    g, _ = load_track("assets/tracks/circuit_1.json")
+    return g
+
+
+def test_bfs_trace_non_empty():
+    from src.algorithms.bfs import bfs
+    g = _sample_graph_for_traces()
+    trace: list = []
+    bfs(g, 0, 5, trace=trace)
+    assert len(trace) > 2
+    assert trace[0][0] == "init"
+    assert any(step[0] == "pop" for step in trace)
+    assert trace[-1][0] == "done"
+
+
+def test_dijkstra_trace_non_empty():
+    from src.algorithms.dijkstra import dijkstra
+    g = _sample_graph_for_traces()
+    trace: list = []
+    dijkstra(g, 0, 5, trace=trace)
+    assert len(trace) > 2
+    assert trace[0][0] == "init"
+    assert any(step[0] == "pop" for step in trace)
+    assert trace[-1][0] == "done"
+
+
+def test_astar_trace_includes_f_values():
+    from src.algorithms.astar import astar
+    g = _sample_graph_for_traces()
+    trace: list = []
+    astar(g, 0, 5, trace=trace)
+    assert len(trace) > 2
+    assert trace[0][0] == "init"
+    assert any(step[0] == "pop" and len(step) >= 5 for step in trace)
+    assert trace[-1][0] == "done"
+
+
+def test_bfs_behavior_unchanged_when_trace_none():
+    from src.algorithms.bfs import bfs
+    g = _sample_graph_for_traces()
+    r1 = bfs(g, 0, 5)
+    r2 = bfs(g, 0, 5, trace=[])
+    r3 = bfs(g, 0, 5, trace=None)
+    assert r1 == r2 == r3
+
+
+def test_dijkstra_behavior_unchanged_when_trace_none():
+    from src.algorithms.dijkstra import dijkstra
+    g = _sample_graph_for_traces()
+    r1 = dijkstra(g, 0, 5)
+    r2 = dijkstra(g, 0, 5, trace=[])
+    r3 = dijkstra(g, 0, 5, trace=None)
+    assert r1 == r2 == r3
+
+
+def test_astar_behavior_unchanged_when_trace_none():
+    from src.algorithms.astar import astar
+    g = _sample_graph_for_traces()
+    r1 = astar(g, 0, 5)
+    r2 = astar(g, 0, 5, trace=[])
+    r3 = astar(g, 0, 5, trace=None)
+    assert r1 == r2 == r3
+
+
+def test_lab_renders_bfs_dijkstra_astar_step_by_step():
+    pygame.init()
+    screen = pygame.display.set_mode((1280, 800))
+    g, cfg = load_track("assets/tracks/circuit_1.json")
+    lab = AlgorithmLab(screen, g, cfg)
+
+    for algo in ("BFS", "Dijkstra", "A*"):
+        lab.algo_idx = next(i for i, a in enumerate(ALGO_LIST) if a[0] == algo)
+        lab._build_trace()
+        assert len(lab.trace) > 2
+        assert lab.trace[0][0] == "init"
+        assert lab.trace[-1][0] == "done"
+        for s_idx in (0, len(lab.trace) // 2, len(lab.trace) - 1):
+            lab.step = s_idx
+            lab.draw()

@@ -1,3 +1,5 @@
+All correctness checks PASSED
+
 ======================================================================
 CHALLENGE 3 — Efficient live championship analytics (top-k)
 ======================================================================
@@ -6,19 +8,19 @@ Part A: top-k (size-k heap) vs full sort + slice
 ----------------------------------------------------------------------
 Timing: 5 runs after 2 warm-up
 
-  n=  1000  k=  5  top-k=  1.889ms  heapify=  2.578ms  fullsort=   6.300ms  speedup= 3.34x
-  n=  1000  k= 10  top-k=  0.874ms  heapify=  2.260ms  fullsort=   4.651ms  speedup= 5.32x
-  n=  1000  k= 50  top-k=  1.677ms  heapify=  2.097ms  fullsort=   7.670ms  speedup= 4.57x
-  n=  5000  k=  5  top-k=  9.808ms  heapify= 13.485ms  fullsort=  35.577ms  speedup= 3.63x
-  n=  5000  k= 10  top-k=  4.147ms  heapify= 17.730ms  fullsort=  54.843ms  speedup=13.23x
-  n=  5000  k= 50  top-k=  8.573ms  heapify= 15.233ms  fullsort=  25.689ms  speedup= 3.00x
-  n= 20000  k=  5  top-k= 38.354ms  heapify= 34.061ms  fullsort= 197.247ms  speedup= 5.14x
-  n= 20000  k= 10  top-k= 26.997ms  heapify= 44.419ms  fullsort= 220.832ms  speedup= 8.18x
-  n= 20000  k= 50  top-k= 32.323ms  heapify= 46.354ms  fullsort= 225.185ms  speedup= 6.97x
+  n=  1000  k=  5  top-k=  0.751ms  heapify=  1.183ms  fullsort=   2.760ms  speedup= 3.67x  correct=True
+  n=  1000  k= 10  top-k=  0.724ms  heapify=  0.979ms  fullsort=   2.475ms  speedup= 3.42x  correct=True
+  n=  1000  k= 50  top-k=  1.212ms  heapify=  1.144ms  fullsort=   2.424ms  speedup= 2.00x  correct=True
+  n=  5000  k=  5  top-k=  3.802ms  heapify=  5.825ms  fullsort=  22.863ms  speedup= 6.01x  correct=True
+  n=  5000  k= 10  top-k=  5.753ms  heapify=  8.217ms  fullsort=  18.196ms  speedup= 3.16x  correct=True
+  n=  5000  k= 50  top-k=  4.070ms  heapify=  5.251ms  fullsort=  18.151ms  speedup= 4.46x  correct=True
+  n= 20000  k=  5  top-k= 21.228ms  heapify= 29.051ms  fullsort= 160.586ms  speedup= 7.56x  correct=True
+  n= 20000  k= 10  top-k= 20.382ms  heapify= 35.927ms  fullsort= 131.824ms  speedup= 6.47x  correct=True
+  n= 20000  k= 50  top-k= 16.600ms  heapify= 37.011ms  fullsort= 168.864ms  speedup=10.17x  correct=True
 
 Part B: correctness
 ----------------------------------------------------------------------
-  Verified: top_k(k) == first k entries of full sort
+  Verified: top_k(k) == top_k_by_heapify(k) == first k entries of full sort
   (for k = 5, 10, 50 on n=1000 random entries)
 
 Part C: how k relative to n affects cost
@@ -46,4 +48,4 @@ Choosing the right method:
   - Full standings table: full merge sort (stable, deterministic)
   - Live updates as racers finish: incremental heap, push-on-finish
 
-CSV written: d:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge3_live_topk.csv
+CSV written: D:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge3_live_topk.csv
