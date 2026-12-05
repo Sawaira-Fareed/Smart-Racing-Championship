@@ -192,11 +192,24 @@ class TrackExplorer:
         # Resource Planner modal state (DP + Greedy integration, Spec §2.3)
         self.show_resource_modal: bool = False
         self.resource_plan: dict | None = None
-        self.modal_rect = pygame.Rect(210, 100, 860, 580)
+        self.modal_rect = pygame.Rect(190, 76, 900, 636)
         self.modal_close_rect = pygame.Rect(
-            C.SCREEN_WIDTH // 2 - 110, self.modal_rect.bottom - 58, 220, 42
+            C.SCREEN_WIDTH // 2 - 110, self.modal_rect.bottom - 56, 220, 42
         )
         self.modal_close_pressed: bool = False
+        self._slider_rect = pygame.Rect(self.modal_rect.x + 150, self.modal_rect.y + 92, 540, 14)
+        self._slider_dragging: bool = False
+        self._plan_items: list[PickupItem] = []
+        self._plan_rows: list[dict] = []
+        self._plan_budget: int = 50
+        self._plan_dp = None
+        self._plan_greedy = None
+        self._plan_refuel = None
+        self._plan_station_ids: list[int] = []
+        self._plan_fuel_required: list[int] = []
+        self._plan_selected_item_id: int | None = None
+        self._item_row_rects: list[tuple[int, pygame.Rect]] = []
+        self._delta_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
 
         # Build UI Buttons
         self._init_buttons()
@@ -323,23 +336,18 @@ class TrackExplorer:
             and self.dij_result.cost < float("inf")
         )
 
-    def compute_resource_plan(self, current_fuel: float = C.MAX_FUEL) -> dict:
-        """Build DP + Greedy pickup and refuel recommendations for current route.
+    def _build_plan_items(self, current_fuel: float = C.MAX_FUEL) -> tuple[list[PickupItem], list[dict]]:
+        """Build PickupItem list and display rows from current route & active nitro pickups.
 
-        Uses the exact knapsack_dp, knapsack_greedy, and refuel_dp functions
-        from src/algorithms/. Assumed benefit scale: each reachable active
-        nitro pickup is valued at 30 time-unit equivalents; scalar detour cost
-        is scaled by 10 to integer budget units (budget = min(100, int(fuel * 0.5))).
+        Detour cost scales scalar route detour by 3.5 to integer budget units
+        (0 when pickup already lies on the optimal route). Benefit reflects the
+        remaining onward travel time where nitro's 1.5x speed boost applies
+        (15 + 1.5 * onward_time_s, minimum 15).
         """
         g = self.graph
         direct_res = self.dij_result
         direct_cost = direct_res.cost if direct_res else float("inf")
         route_path = list(direct_res.path) if direct_res else []
-
-        # --- 1. Nitro pickups (0/1 Knapsack DP vs Greedy) ----------------
-        # Assumed benefit scale: 30 time-units saved per active nitro pickup
-        NITRO_BENEFIT = 30
-        budget = min(100, max(0, int(current_fuel * 0.5)))
 
         pickup_rows: list[dict] = []
         items: list[PickupItem] = []
@@ -353,35 +361,88 @@ class TrackExplorer:
             if pv.id in route_path:
                 raw_detour = 0.0
                 int_cost = 0
+                idx_on_route = route_path.index(pv.id)
+                onward_time = sum(
+                    ed.base_time
+                    for a, b in zip(route_path[idx_on_route:], route_path[idx_on_route + 1:])
+                    if (ed := g.get_edge_between(a, b)) is not None
+                )
             else:
                 leg1 = dijkstra(g, self.start_id, pv.id, preset=self.preset)
                 leg2 = dijkstra(g, pv.id, self.target_id, preset=self.preset)
                 if leg1.cost == float("inf") or leg2.cost == float("inf"):
                     continue
                 raw_detour = max(0.0, (leg1.cost + leg2.cost) - direct_cost)
-                int_cost = max(0, int(round(raw_detour * 10)))
+                int_cost = 0 if raw_detour <= 1e-6 else max(1, int(round(raw_detour * 3.5)))
+                onward_time = sum(
+                    ed.base_time
+                    for a, b in zip(leg2.path, leg2.path[1:])
+                    if (ed := g.get_edge_between(a, b)) is not None
+                )
 
-            items.append(PickupItem(item_id=pv.id, cost=int_cost, value=NITRO_BENEFIT))
+            benefit = max(15, int(round(15.0 + onward_time * 1.5)))
+            items.append(PickupItem(item_id=pv.id, cost=int_cost, value=benefit))
             pickup_rows.append({
                 "vertex_id": pv.id,
-                "label": f"Nitro @{pv.id}",
+                "label": f"Pickup {pv.id}",
                 "detour_cost": raw_detour,
                 "int_cost": int_cost,
-                "benefit": float(NITRO_BENEFIT),
+                "benefit": float(benefit),
             })
 
-        # Place zero-detour items first so display/order matches greedy priority
+        # Place zero-detour items first per greedy ordering rule
         items.sort(key=lambda it: (0 if it.cost == 0 else 1, it.item_id))
         pickup_rows.sort(key=lambda r: (0 if r["int_cost"] == 0 else 1, r["vertex_id"]))
+        return items, pickup_rows
 
-        dp_res = knapsack_dp(items, budget)
-        greedy_res = knapsack_greedy(items, budget)
+    def _on_slider_change(self, new_budget: int) -> None:
+        self.set_plan_budget(new_budget)
+
+    def set_plan_budget(self, budget: int) -> None:
+        """Update budget slider value (0..100) and recompute DP & Greedy live."""
+        self._plan_budget = max(0, min(100, int(budget)))
+        dp_res = knapsack_dp(self._plan_items, int(self._plan_budget))
+        greedy_res = knapsack_greedy(self._plan_items, int(self._plan_budget))
+        self._plan_dp = dp_res
+        self._plan_greedy = greedy_res
 
         dp_ids = {it.item_id for it in dp_res.selected}
         greedy_ids = {it.item_id for it in greedy_res.selected}
-        for row in pickup_rows:
+        for row in self._plan_rows:
             row["dp_selected"] = row["vertex_id"] in dp_ids
             row["greedy_selected"] = row["vertex_id"] in greedy_ids
+
+        self.resource_plan = {
+            "budget": self._plan_budget,
+            "nitro_rows": self._plan_rows,
+            "dp_result": dp_res,
+            "greedy_result": greedy_res,
+            "dp_total_benefit": dp_res.total_value,
+            "greedy_total_benefit": greedy_res.total_value,
+            "benefit_delta": dp_res.total_value - greedy_res.total_value,
+            "station_ids": self._plan_station_ids,
+            "fuel_required_list": self._plan_fuel_required,
+            "refuel_plan": self._plan_refuel,
+        }
+
+    def _budget_from_mouse_x(self, mx: int) -> int:
+        ratio = (mx - self._slider_rect.x) / max(1, self._slider_rect.w)
+        ratio = max(0.0, min(1.0, ratio))
+        return int(round(ratio * 100))
+
+    def compute_resource_plan(self, current_fuel: float = C.MAX_FUEL) -> dict:
+        """Build DP + Greedy pickup and refuel recommendations for current route.
+
+        Uses the exact knapsack_dp, knapsack_greedy, and refuel_dp functions
+        from src/algorithms/.
+        """
+        g = self.graph
+        direct_res = self.dij_result
+        route_path = list(direct_res.path) if direct_res else []
+
+        # --- 1. Nitro pickups (0/1 Knapsack DP vs Greedy) ----------------
+        self._plan_items, self._plan_rows = self._build_plan_items(current_fuel)
+        default_budget = min(100, max(0, int(current_fuel * 0.5)))
 
         # --- 2. Refuel plan (Refuel DP) ----------------------------------
         def _edge_fuel(u: int, v: int) -> float:
@@ -394,7 +455,7 @@ class TrackExplorer:
             idx for idx, vid in enumerate(route_path)
             if g.vertices[vid].type == VertexType.FUEL_STATION and g.vertices[vid].active
         ]
-        station_ids = [route_path[idx] for idx in station_indices]
+        self._plan_station_ids = [route_path[idx] for idx in station_indices]
 
         fuel_required_list: list[int] = []
         if station_indices:
@@ -417,7 +478,8 @@ class TrackExplorer:
         else:
             arrival_fuel = max(0, min(int(C.MAX_FUEL), int(current_fuel)))
 
-        refuel_plan = refuel_dp(
+        self._plan_fuel_required = fuel_required_list
+        self._plan_refuel = refuel_dp(
             fuel_required_list,
             capacity=int(C.MAX_FUEL),
             start_fuel=arrival_fuel,
@@ -425,23 +487,15 @@ class TrackExplorer:
             stop_time=C.FUEL_STATION_STOP_TIME,
         )
 
-        return {
-            "budget": budget,
-            "nitro_rows": pickup_rows,
-            "dp_result": dp_res,
-            "greedy_result": greedy_res,
-            "dp_total_benefit": dp_res.total_value,
-            "greedy_total_benefit": greedy_res.total_value,
-            "benefit_delta": dp_res.total_value - greedy_res.total_value,
-            "station_ids": station_ids,
-            "fuel_required_list": fuel_required_list,
-            "refuel_plan": refuel_plan,
-        }
+        self.set_plan_budget(default_budget)
+        return self.resource_plan
 
     def open_resource_planner(self) -> None:
         if not self._has_valid_route():
             self.status_msg = "No valid route for resource planning."
             return
+        self._plan_selected_item_id = None
+        self._slider_dragging = False
         self.resource_plan = self.compute_resource_plan()
         self.show_resource_modal = True
 
@@ -472,15 +526,42 @@ class TrackExplorer:
         if self.show_resource_modal:
             if event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE):
+                    self._slider_dragging = False
                     self.show_resource_modal = False
                     return None
+                if event.key in (pygame.K_LEFT, pygame.K_MINUS):
+                    step = 1 if (pygame.key.get_mods() & pygame.KMOD_SHIFT) else 5
+                    self.set_plan_budget(self._plan_budget - step)
+                    return None
+                if event.key in (pygame.K_RIGHT, pygame.K_PLUS, pygame.K_EQUALS):
+                    step = 1 if (pygame.key.get_mods() & pygame.KMOD_SHIFT) else 5
+                    self.set_plan_budget(self._plan_budget + step)
+                    return None
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if self._slider_rect.inflate(28, 28).collidepoint(event.pos):
+                    self._slider_dragging = True
+                    self.set_plan_budget(self._budget_from_mouse_x(event.pos[0]))
+                    return None
                 if self.modal_close_rect.collidepoint(event.pos):
                     self.modal_close_pressed = True
-                elif not self.modal_rect.collidepoint(event.pos):
+                    return None
+                for vid, r_rect in self._item_row_rects:
+                    if r_rect.collidepoint(event.pos):
+                        self._plan_selected_item_id = None if self._plan_selected_item_id == vid else vid
+                        return None
+                if not self.modal_rect.collidepoint(event.pos):
+                    self._slider_dragging = False
                     self.show_resource_modal = False
                 return None
+            elif event.type == pygame.MOUSEMOTION:
+                if self._slider_dragging:
+                    self.set_plan_budget(self._budget_from_mouse_x(event.pos[0]))
+                return None
             elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                if self._slider_dragging:
+                    self._slider_dragging = False
+                    self.set_plan_budget(self._budget_from_mouse_x(event.pos[0]))
+                    return None
                 if self.modal_close_pressed:
                     self.modal_close_pressed = False
                     if self.modal_close_rect.collidepoint(event.pos):
@@ -863,80 +944,127 @@ class TrackExplorer:
                           BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH)
 
         title = self.font_header.render(
-            "Resource Planner (same functions as gameplay)", True, TEXT_DARK
+            "RESOURCE PLANNER (spec §2.3 — live DP & Greedy)", True, TEXT_DARK
         )
         self.screen.blit(title, title.get_rect(
-            center=(self.modal_rect.centerx, self.modal_rect.y + 34)
+            center=(self.modal_rect.centerx, self.modal_rect.y + 30)
         ))
 
         sub = self.font_small.render(
             f"Route {self.start_id} → {self.target_id} ({self.preset.upper()}) | "
-            f"Detour Budget: {plan['budget']} | Benefit scale: 30 units/nitro",
+            "Drag budget slider or press ←/→ to compare DP vs Greedy live",
             True, TEXT_MUTED,
         )
         self.screen.blit(sub, sub.get_rect(
-            center=(self.modal_rect.centerx, self.modal_rect.y + 62)
+            center=(self.modal_rect.centerx, self.modal_rect.y + 54)
         ))
 
         x0 = self.modal_rect.x + 36
         w_inner = self.modal_rect.w - 72
-        D.draw_neu_divider(self.screen, x0, x0 + w_inner, self.modal_rect.y + 82,
+        D.draw_neu_divider(self.screen, x0, x0 + w_inner, self.modal_rect.y + 72,
+                           shadow_color=BG_SHADOW_DARK, highlight_color=BG_LIGHT_HIGH)
+
+        # --- Interactive Budget Slider (0..100) ---
+        lbl_b = self.font_subhead.render("Budget:", True, TEXT_DARK)
+        self.screen.blit(lbl_b, (x0, self.modal_rect.y + 84))
+
+        pygame.draw.rect(self.screen, (215, 205, 232), self._slider_rect, border_radius=7)
+        fill_w = int(self._slider_rect.w * (self._plan_budget / 100.0))
+        if fill_w > 0:
+            fill_rect = pygame.Rect(self._slider_rect.x, self._slider_rect.y, fill_w, self._slider_rect.h)
+            pygame.draw.rect(self.screen, ACCENT, fill_rect, border_radius=7)
+        knob_x = self._slider_rect.x + fill_w
+        knob_y = self._slider_rect.centery
+        pygame.draw.circle(self.screen, BG_LIGHT_HIGH, (knob_x, knob_y), 12)
+        pygame.draw.circle(self.screen, ACCENT_DEEP, (knob_x, knob_y), 10)
+
+        b_val_surf = self.font_header.render(str(self._plan_budget), True, ACCENT_DEEP)
+        self.screen.blit(b_val_surf, (self._slider_rect.right + 22, self.modal_rect.y + 82))
+        b_range_surf = self.font_small.render("/ 100", True, TEXT_MUTED)
+        self.screen.blit(b_range_surf, (self._slider_rect.right + 66, self.modal_rect.y + 88))
+
+        D.draw_neu_divider(self.screen, x0, x0 + w_inner, self.modal_rect.y + 118,
                            shadow_color=BG_SHADOW_DARK, highlight_color=BG_LIGHT_HIGH)
 
         # --- Section A: Nitro Pickups ---
-        sec_a = self.font_subhead.render("Section A — Nitro Pickups (Knapsack DP vs Greedy)", True, ACCENT_DEEP)
-        self.screen.blit(sec_a, (x0, self.modal_rect.y + 96))
+        sec_a = self.font_subhead.render("NITRO PICKUPS (Knapsack DP vs Greedy)", True, ACCENT_DEEP)
+        self.screen.blit(sec_a, (x0, self.modal_rect.y + 128))
 
         cols = [
-            ("Item", x0 + 8),
-            ("Detour Cost", x0 + 210),
-            ("Benefit", x0 + 380),
-            ("DP", x0 + 540),
+            ("Item", x0 + 10),
+            ("Cost", x0 + 220),
+            ("Ben", x0 + 380),
+            ("DP", x0 + 530),
             ("Greedy", x0 + 660),
         ]
-        hdr_y = self.modal_rect.y + 130
+        hdr_y = self.modal_rect.y + 160
         for h_txt, cx in cols:
             self.screen.blit(self.font_small_b.render(h_txt, True, TEXT_MUTED), (cx, hdr_y))
 
         ry = hdr_y + 26
+        self._item_row_rects = []
         nitro_rows = plan["nitro_rows"]
         if not nitro_rows:
             self.screen.blit(
                 self.font_small.render("No active nitro pickups reachable.", True, TEXT_MUTED),
-                (x0 + 8, ry),
+                (x0 + 10, ry),
             )
-            ry += 26
+            ry += 28
         else:
             for row in nitro_rows[:6]:
-                row_rect = pygame.Rect(x0, ry - 3, w_inner, 26)
-                pygame.draw.rect(self.screen, (242, 238, 250), row_rect, border_radius=6)
-                self.screen.blit(self.font_small_b.render(row["label"], True, TEXT_DARK), (x0 + 8, ry))
+                row_rect = pygame.Rect(x0, ry - 4, w_inner, 28)
+                self._item_row_rects.append((row["vertex_id"], row_rect))
+                is_sel = (self._plan_selected_item_id == row["vertex_id"])
+                bg_row = ACCENT_SOFT if is_sel else (242, 238, 250)
+                pygame.draw.rect(self.screen, bg_row, row_rect, border_radius=6)
+                if is_sel:
+                    pygame.draw.rect(self.screen, ACCENT_DEEP, row_rect, width=1, border_radius=6)
+
+                self.screen.blit(self.font_small_b.render(row["label"], True, TEXT_DARK), (x0 + 10, ry))
                 self.screen.blit(
-                    self.font_small.render(f"{row['detour_cost']:.2f} ({row['int_cost']}u)", True, TEXT_DARK),
-                    (x0 + 210, ry),
+                    self.font_small.render(f"{row['int_cost']} ({row['detour_cost']:.2f})", True, TEXT_DARK),
+                    (x0 + 220, ry),
                 )
                 self.screen.blit(
                     self.font_small.render(f"{row['benefit']:.0f}", True, TEXT_DARK),
                     (x0 + 380, ry),
                 )
-                dp_mark = "✓" if row["dp_selected"] else ""
-                gr_mark = "✓" if row["greedy_selected"] else ""
-                self.screen.blit(self.font_small_b.render(dp_mark, True, (40, 155, 85)), (x0 + 546, ry))
-                self.screen.blit(self.font_small_b.render(gr_mark, True, ACCENT_DEEP), (x0 + 676, ry))
-                ry += 30
+                dp_mark = "✓" if row["dp_selected"] else "—"
+                gr_mark = "✓" if row["greedy_selected"] else "—"
+                dp_col = (40, 155, 85) if row["dp_selected"] else TEXT_MUTED
+                gr_col = ACCENT_DEEP if row["greedy_selected"] else TEXT_MUTED
+                self.screen.blit(self.font_small_b.render(dp_mark, True, dp_col), (x0 + 536, ry))
+                self.screen.blit(self.font_small_b.render(gr_mark, True, gr_col), (x0 + 676, ry))
+                ry += 32
 
+        delta = plan["benefit_delta"]
+        delta_tag = f"Δ=+{delta} DP better" if delta > 0 else f"Δ={delta}"
         footer_a = (
-            f"DP total benefit: {plan['dp_total_benefit']} | "
-            f"Greedy total benefit: {plan['greedy_total_benefit']} | "
-            f"Delta: ({plan['benefit_delta']})"
+            f"DP total: {plan['dp_total_benefit']}  |  "
+            f"Greedy total: {plan['greedy_total_benefit']}  |  "
+            f"{delta_tag}"
         )
-        self.screen.blit(self.font_small_b.render(footer_a, True, ACCENT_DEEP), (x0 + 8, ry + 6))
+        fa_surf = self.font_small_b.render(footer_a, True, ACCENT_DEEP)
+        self._delta_rect = fa_surf.get_rect(topleft=(x0 + 10, ry + 8))
+        self.screen.blit(fa_surf, self._delta_rect)
 
-        # --- Section B: Refuel Plan (DP) ---
-        sec_b_y = ry + 42
-        D.draw_neu_divider(self.screen, x0, x0 + w_inner, sec_b_y - 8,
+        note_offset = 0
+        if 0 < len(nitro_rows) <= 3:
+            note_txt = (
+                f"Note: with current route, only {len(nitro_rows)} pickups available. "
+                "Adjust route or try circuit 2/3 for more item diversity."
+            )
+            self.screen.blit(
+                self.font_small.render(note_txt, True, TEXT_MUTED),
+                (x0 + 10, ry + 28),
+            )
+            note_offset = 18
+
+        # --- Section B: Refuel Plan (Refuel DP) ---
+        sec_b_y = ry + 48 + note_offset
+        D.draw_neu_divider(self.screen, x0, x0 + w_inner, sec_b_y - 10,
                            shadow_color=BG_SHADOW_DARK, highlight_color=BG_LIGHT_HIGH)
-        sec_b = self.font_subhead.render("Section B — Refuel Plan (DP)", True, ACCENT_DEEP)
+        sec_b = self.font_subhead.render("REFUEL PLAN (Refuel DP)", True, ACCENT_DEEP)
         self.screen.blit(sec_b, (x0, sec_b_y))
 
         rf_y = sec_b_y + 32
@@ -945,31 +1073,31 @@ class TrackExplorer:
         if not station_ids:
             self.screen.blit(
                 self.font_small.render("No refuel needed (no stations on selected leg).", True, TEXT_DARK),
-                (x0 + 8, rf_y),
+                (x0 + 10, rf_y),
             )
             rf_y += 24
         elif not rplan.feasible:
             self.screen.blit(
                 self.font_small_b.render("Infeasible route under current fuel constraints.", True, DANGER),
-                (x0 + 8, rf_y),
+                (x0 + 10, rf_y),
             )
             rf_y += 24
         elif all(p == 0 for p in rplan.purchases):
             self.screen.blit(
                 self.font_small.render("No refuel needed.", True, TEXT_DARK),
-                (x0 + 8, rf_y),
+                (x0 + 10, rf_y),
             )
             rf_y += 24
         else:
             for sid, qty in zip(station_ids, rplan.purchases):
-                txt = f"Buy {qty} units at Station {sid}" if qty > 0 else f"Pass Station {sid} (Buy 0 units)"
-                self.screen.blit(self.font_small.render(txt, True, TEXT_DARK), (x0 + 8, rf_y))
+                txt = f"Station {sid}: buy {qty} units" if qty > 0 else f"Station {sid}: pass (buy 0 units)"
+                self.screen.blit(self.font_small.render(txt, True, TEXT_DARK), (x0 + 10, rf_y))
                 rf_y += 24
 
         stop_t = rplan.min_time if rplan.feasible else 0.0
         self.screen.blit(
-            self.font_small_b.render(f"Total stop time: {stop_t:.1f}s", True, ACCENT_DEEP),
-            (x0 + 8, rf_y + 4),
+            self.font_small_b.render(f"Total pit-stop time: {stop_t:.1f} s", True, ACCENT_DEEP),
+            (x0 + 10, rf_y + 4),
         )
 
         # Close button
@@ -980,3 +1108,18 @@ class TrackExplorer:
             D.draw_neu_raised(self.screen, self.modal_close_rect, 14,
                               ACCENT_SOFT, BG_SHADOW_DARK, BG_LIGHT_HIGH)
         D.draw_neu_text(self.screen, "Close", self.font_body_b, ACCENT_DEEP, self.modal_close_rect.center)
+
+        # Hover tooltip on DP vs Greedy delta summary
+        mouse_pos = pygame.mouse.get_pos()
+        if self._delta_rect.collidepoint(mouse_pos):
+            tip_text = (
+                "0/1 Knapsack DP evaluates combinations up to budget B; Greedy can get trapped by high value/cost ratio."
+                if delta > 0
+                else "DP is optimal for any budget B; drag slider lower to observe ratio traps where Greedy diverges."
+            )
+            tip_surf = self.font_small.render(tip_text, True, TEXT_DARK)
+            tip_rect = tip_surf.get_rect(topleft=(x0 + 10, self._delta_rect.bottom + 6))
+            tip_box = tip_rect.inflate(14, 8)
+            pygame.draw.rect(self.screen, (252, 248, 255), tip_box, border_radius=8)
+            pygame.draw.rect(self.screen, ACCENT, tip_box, width=1, border_radius=8)
+            self.screen.blit(tip_surf, tip_rect)

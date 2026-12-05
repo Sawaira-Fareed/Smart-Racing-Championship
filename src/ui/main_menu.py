@@ -7,6 +7,7 @@ Provides:
   * Quick Race
   * Track Explorer (direct shortcut)
   * Algorithm Lab
+  * Dashboard
   * Instructions & Rules (neomorphic modal overlay)
   * Quit
 
@@ -45,11 +46,11 @@ class MainMenu:
         self.font_modal_head = pygame.font.SysFont("segoe ui", 17, bold=True)
         self.font_modal_body = pygame.font.SysFont("segoe ui", 14, bold=False)
 
-        # Layout constants (6 buttons cleanly centered below title)
+        # Layout constants (7 buttons cleanly centered below title)
         btn_w = 360
-        btn_h = 56
-        gap = 16
-        start_y = 242
+        btn_h = 52
+        gap = 13
+        start_y = 232
         center_x = C.SCREEN_WIDTH // 2
 
         btn_defs = [
@@ -57,6 +58,7 @@ class MainMenu:
             ("Quick Race", "quick_race"),
             ("Track Explorer", "track_explorer"),
             ("Algorithm Lab", "algorithm_lab"),
+            ("Dashboard", "dashboard"),
             ("Instructions & Rules", "instructions"),
             ("Quit", "quit"),
         ]
@@ -196,7 +198,7 @@ class MainMenu:
 
         quit_hover_bg = blend_color(BG_BASE, DANGER, 0.4)
 
-        # 2. Center area: Vertical stack of 6 neomorphic buttons
+        # 2. Center area: Vertical stack of neomorphic buttons
         for i, btn in enumerate(self.buttons):
             rect = btn["rect"]
             is_hovered = (i == self.hover_index)

@@ -353,8 +353,17 @@ class RaceEngine:
             low_fuel = (
                 racer.fuel < fuel_needed_now
                 or racer.fuel < C.AI_REFUEL_THRESHOLD * C.MAX_FUEL
-                or (racer.fuel - edge_base_fuel) < min_station_after
+                or (racer.fuel - fuel_needed_now) < min_station_after
             )
+
+            # Turn off fuel-doubling nitro whenever an AI racer needs/seeks fuel
+            if (not racer.is_human
+                    and (low_fuel or racer.id in self._refuel_target)
+                    and racer.nitro_active_until > self.elapsed):
+                racer.nitro_active_until = self.elapsed
+                racer.nitro_remaining_time = 0.0
+                nitro_mult = 1.0
+                fuel_needed_now = edge_base_fuel
 
             if not racer.is_human and low_fuel and racer.id not in self._refuel_target:
                 # If currently standing at an active fuel station and still < MAX_FUEL, top up

@@ -8,15 +8,15 @@ Part A: top-k (size-k heap) vs full sort + slice
 ----------------------------------------------------------------------
 Timing: 5 runs after 2 warm-up
 
-  n=  1000  k=  5  top-k=  0.500ms  heapify=  1.478ms  fullsort=   2.377ms  speedup= 4.76x  correct=True
-  n=  1000  k= 10  top-k=  0.520ms  heapify=  1.169ms  fullsort=   2.551ms  speedup= 4.91x  correct=True
-  n=  1000  k= 50  top-k=  0.820ms  heapify=  1.285ms  fullsort=   2.849ms  speedup= 3.48x  correct=True
-  n=  5000  k=  5  top-k=  2.419ms  heapify=  4.443ms  fullsort=  19.168ms  speedup= 7.92x  correct=True
-  n=  5000  k= 10  top-k=  2.862ms  heapify=  4.541ms  fullsort=  18.993ms  speedup= 6.64x  correct=True
-  n=  5000  k= 50  top-k=  3.839ms  heapify=  6.516ms  fullsort=  18.480ms  speedup= 4.81x  correct=True
-  n= 20000  k=  5  top-k= 11.040ms  heapify= 20.214ms  fullsort=  92.718ms  speedup= 8.40x  correct=True
-  n= 20000  k= 10  top-k= 12.890ms  heapify= 21.129ms  fullsort= 140.815ms  speedup=10.92x  correct=True
-  n= 20000  k= 50  top-k= 14.314ms  heapify= 20.686ms  fullsort=  96.299ms  speedup= 6.73x  correct=True
+  n=  1000  k=  5  top-k=  0.710ms  heapify=  1.023ms  fullsort=   2.382ms  speedup= 3.36x  correct=True
+  n=  1000  k= 10  top-k=  0.748ms  heapify=  1.173ms  fullsort=   2.653ms  speedup= 3.55x  correct=True
+  n=  1000  k= 50  top-k=  1.263ms  heapify=  1.253ms  fullsort=   2.380ms  speedup= 1.88x  correct=True
+  n=  5000  k=  5  top-k=  3.310ms  heapify=  6.547ms  fullsort=  16.598ms  speedup= 5.02x  correct=True
+  n=  5000  k= 10  top-k=  3.475ms  heapify=  5.116ms  fullsort=  19.110ms  speedup= 5.50x  correct=True
+  n=  5000  k= 50  top-k=  4.880ms  heapify=  5.201ms  fullsort=  18.362ms  speedup= 3.76x  correct=True
+  n= 20000  k=  5  top-k= 14.467ms  heapify= 24.642ms  fullsort= 100.573ms  speedup= 6.95x  correct=True
+  n= 20000  k= 10  top-k= 14.221ms  heapify= 23.668ms  fullsort=  97.869ms  speedup= 6.88x  correct=True
+  n= 20000  k= 50  top-k= 15.101ms  heapify= 27.641ms  fullsort=  93.433ms  speedup= 6.19x  correct=True
 
 Part B: correctness
 ----------------------------------------------------------------------
@@ -48,4 +48,4 @@ Choosing the right method:
   - Full standings table: full merge sort (stable, deterministic)
   - Live updates as racers finish: incremental heap, push-on-finish
 
-CSV written: E:\DAA\Smart-Racing-Championship\experiments\results\challenge3_live_topk.csv
+CSV written: D:\DAA_PROJECT\Smart-Racing-Championship\experiments\results\challenge3_live_topk.csv

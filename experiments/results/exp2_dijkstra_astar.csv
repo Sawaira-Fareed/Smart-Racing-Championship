@@ -1,8 +1,8 @@
 case,V,E,dij_mean_ms,dij_expanded,dij_relaxed,dij_heap_ops,dij_cost,ast_mean_ms,ast_expanded,ast_relaxed,ast_heap_ops,ast_cost,cost_match
-sparse_small,50,75,0.309,38,48,87,2.483809,0.28,29,42,72,2.483809,True
-sparse_medium,200,300,2.801,194,217,429,4.86463,1.688,177,214,407,4.86463,True
-dense_small,50,200,0.239,9,42,52,0.767658,0.142,4,26,31,0.767658,True
-dense_medium,200,800,4.207,195,264,504,2.559433,3.122,114,267,395,2.559433,True
+sparse_small,50,75,0.43,38,48,87,2.483809,0.411,29,42,72,2.483809,True
+sparse_medium,200,300,3.266,194,217,429,4.86463,3.23,177,214,407,4.86463,True
+dense_small,50,200,0.631,9,42,52,0.767658,0.206,4,26,31,0.767658,True
+dense_medium,200,800,4.907,195,264,504,2.559433,4.001,114,267,395,2.559433,True
 source_eq_target,30,50,0,1,0,2,0.0,0,1,0,2,0.0,True
 blocked_edges,30,50,0,29,31,63,2.3612718379926996,0,18,32,51,2.3612718379926996,True
 unreachable_target,6,6,0,3,2,6,inf,0,3,2,6,inf,True

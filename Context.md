@@ -6,7 +6,7 @@
 
 ---
 
-## ✅ Done
+## Done
 
 ### Core + Algorithms (12/12)
 - Graph, Vertex, Edge, Racer, Event, TrackLoader
@@ -32,20 +32,6 @@
 
 ### Tests
 - 137/137 pass across 18 files (`tests/test_*.py`)
-
----
-
-## ⏳ Open
-
-| # | Task | Priority |
-|---|------|----------|
-| 1 | Run `python run.py` — **not yet confirmed working** | 🔴 |
-| 2 | Verify Challenge 1 "REJECTED" output | 🟡 |
-| 3 | Verify exp4 6/6 pass (backtracking row patched) | 🟡 |
-| 4 | Add Track Explorer button to Main Menu (1-line) | 🟢 |
-| 5 | Technical report (15–25 pages) | 🔴 |
-| 6 | ZIP `24I-3043_24I-3180_24I-3150_SE-C.zip` | 🔴 |
-| 7 | Viva prep — all 3 members explain all code | 🔴 |
 
 ---
 
@@ -75,37 +61,27 @@ Goal: **cleaner visual hierarchy**, no scope creep. All achievable in <1 day tot
 
 ## 2. Track Explorer
 **Should look:** Circuit graph center, side panel right with algorithm results (BFS/DFS/Dijkstra/A* path + counters), status bar bottom.
-**Current:** ✅ already has this.
+**Current:**  already has this.
 **To achieve:** Nothing required. Optional: color-code preset in status bar.
 
 ## 3. Racing Screen
 **Should look:** Graph with cars as numbered circles, HUD top-left (Time/Lap/Fuel/Nitro/NextCP), leaderboard top-right, event log bottom-left, speed indicator bottom-right.
-**Current:** ✅ all present.
+**Current:**  all present.
 **To achieve:** Nothing required. Optional polish:
 - Draw a small nitro bar next to fuel in HUD (10 lines in `draw_hud`)
 - Show `+NITRO` text popup when collected (engine already logs it)
 
 ## 4. Algorithm Lab
 **Should look:** Graph center with current-step vertex highlighted, side panel right with algorithm name, step counter, counters, trace entry, controls.
-**Current:** ✅ all present.
+**Current:**  all present.
 **To achieve:** Nothing required. Optional: highlight edges examined at current step (needs trace to include edge ids — currently only vertices).
 
 ## 5. Championship Dashboard
 **Should look:** Table of standings (rank, racer, points, wins, sum pos, best lap), sort-method indicator, top-k panel.
-**Current:** ✅ all present.
+**Current:**  all present.
 **To achieve:** Nothing required. Optional: bar chart of points (pygame.draw.rect per row — 15 lines).
 
 ---
-
-## Quick Wins (ordered by impact/effort)
-
-| Polish | Where | Effort | Impact |
-|--------|-------|--------|--------|
-| Add Track Explorer button | `main_menu.py` + `run.py` | 5 min | 🔴 required by spec |
-| Nitro bar in HUD | `drawing.py::draw_hud` | 10 min | 🟢 nice |
-| Points bar chart in Dashboard | `dashboard.py` | 15 min | 🟢 nice |
-| Gradient background on Main Menu | `main_menu.py` | 20 min | 🟢 nice |
-| Procedural Pygame rendering (all screens) | `src/utils/drawing.py` | done | High |
 
 **All graphics are drawn procedurally using Pygame primitive functions (`pygame.draw.circle`, `.line`, `.rect`). No external sprite or asset packs were used.**
 

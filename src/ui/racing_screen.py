@@ -88,13 +88,17 @@ class RacingScreen:
     def __init__(self, screen: pygame.Surface, graph: Graph, config: dict,
                  preset: str = "balanced",
                  start_id: int | None = None,
-                 target_id: int | None = None):
+                 target_id: int | None = None,
+                 mode: str = "quick_race",
+                 is_final_championship_race: bool = False):
         self.screen = screen
         self.graph = graph
         self.config = config
         self.preset = preset or "balanced"
         self.start_id = start_id
         self.target_id = target_id
+        self.mode = mode
+        self.is_final_championship_race = is_final_championship_race
 
         # Typography
         self.fonts = get_fonts()
@@ -785,4 +789,10 @@ class RacingScreen:
         # Buttons
         ret_rect = pygame.Rect(440, 480, 400, 50)
         D.draw_neu_raised(self.screen, ret_rect, 16, ACCENT_SOFT, BG_SHADOW_DARK, BG_LIGHT_HIGH)
-        D.draw_neu_text(self.screen, "CONTINUE (ENTER / SPACE)", self.font_subhead, ACCENT_DEEP, ret_rect.center)
+        if self.mode == "championship" and self.is_final_championship_race:
+            btn_label = "VIEW FINAL STANDINGS (ENTER / SPACE) →"
+        elif self.mode == "championship":
+            btn_label = "NEXT CIRCUIT (ENTER / SPACE) →"
+        else:
+            btn_label = "VIEW DASHBOARD (ENTER / SPACE) →"
+        D.draw_neu_text(self.screen, btn_label, self.font_subhead, ACCENT_DEEP, ret_rect.center)

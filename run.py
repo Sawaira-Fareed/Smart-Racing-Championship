@@ -9,7 +9,8 @@ Flow
   Main Menu
     ├─ Championship  -> select circuit -> Race -> Dashboard -> next circuit
     │                   -> ... after 3 races: final standings
-    ├─ Quick Race    -> select circuit -> Race -> back to menu
+    ├─ Quick Race    -> select circuit -> Race -> Dashboard
+    ├─ Dashboard     -> view live or empty standings anytime
     └─ Algorithm Lab -> step through algorithms on circuit 1
 
 Screens implemented:
@@ -113,6 +114,7 @@ class App:
         self.championship_entries: dict[int, ChampionshipEntry] = {}
         self.championship_circuit_idx: int = 0
         self.championship_results: list = []
+        self.latest_standings: list[ChampionshipEntry] = []
         self.mode: str = "menu"  # menu | championship | quick_race
 
         self.screens: dict[str, object] = {}
@@ -162,16 +164,24 @@ class App:
         path = self.track_paths[circuit_idx]
         graph, config = load_track(path)
         # fresh graph per race so events don't leak between sessions
+        is_final = (
+            self.mode == "championship"
+            and self.championship_circuit_idx >= len(self.track_paths) - 1
+        )
         self.screens["racing"] = RacingScreen(
             self.screen, graph, config,
             preset=preset or "balanced",
             start_id=start_id,
-            target_id=target_id)
+            target_id=target_id,
+            mode=self.mode,
+            is_final_championship_race=is_final)
         self.current_screen_name = "racing"
         self._pending_circuit_idx = circuit_idx
 
     def _open_track_select(self, mode: str) -> None:
         self.mode = mode
+        if mode == "championship" and self.championship_circuit_idx == 0 and not self.championship_results:
+            self.championship_entries = {}
         start_idx = self.championship_circuit_idx if mode == "championship" else 0
         self.screens["track_select"] = CircuitSelect(
             self.screen, self.track_paths, mode,
@@ -179,8 +189,13 @@ class App:
             current_idx=start_idx)
         self.current_screen_name = "track_select"
 
-    def _open_dashboard(self) -> None:
-        entries = list(self.championship_entries.values())
+    def _open_dashboard(self, entries: list[ChampionshipEntry] | None = None) -> None:
+        if entries is None:
+            entries = (
+                list(self.championship_entries.values())
+                if self.championship_entries
+                else list(self.latest_standings)
+            )
         self.screens["dashboard"] = Dashboard(self.screen, entries)
         self.current_screen_name = "dashboard"
 
@@ -197,20 +212,24 @@ class App:
     def _finalize_race(self) -> None:
         racing: RacingScreen = self.screens["racing"]  # type: ignore
         result = racing.engine.build_result()
-        apply_race_results(self.championship_entries, result.results)
-        self.championship_results.append(result)
 
         if self.mode == "championship":
+            apply_race_results(self.championship_entries, result.results)
+            self.championship_results.append(result)
+            self.latest_standings = list(self.championship_entries.values())
             self.championship_circuit_idx += 1
             if self.championship_circuit_idx >= len(self.track_paths):
                 # Championship over
-                self._open_dashboard()
+                self._open_dashboard(self.latest_standings)
                 return
             # Next circuit
             self._open_track_select("championship")
         else:
-            # Quick race: back to menu
-            self._goto("main_menu")
+            # Quick race: compute single-race standings and open Dashboard
+            quick_entries: dict[int, ChampionshipEntry] = {}
+            apply_race_results(quick_entries, result.results)
+            self.latest_standings = list(quick_entries.values())
+            self._open_dashboard(self.latest_standings)
 
     # ------------------------------------------------------------------
     # Main loop
@@ -295,6 +314,10 @@ class App:
 
         if action == "algorithm_lab":
             self._open_algorithm_lab()
+            return
+
+        if action == "dashboard":
+            self._open_dashboard()
             return
 
         if action == "main_menu":

@@ -77,6 +77,10 @@ class Dashboard:
         self.method_idx = 0
         self.top_k_value = min(3, len(self.entries)) if self.entries else 3
 
+        # Toast feedback for k boundary / changes
+        self.toast_message: str = ""
+        self.toast_timer: float = 0.0
+
         # Layout rects
         self.btn_back_rect = pygame.Rect(24, 16, 130, 42)
         self.standings_card = pygame.Rect(24, 92, 760, 624)
@@ -103,6 +107,37 @@ class Dashboard:
         return top_k(self.entries, self.top_k_value,
                      comparator=championship_comparator)
 
+    def _btn_alpha(self, is_enabled: bool) -> int:
+        return 255 if is_enabled else 100
+
+    def _show_toast(self, msg: str, duration: float = 1.0) -> None:
+        self.toast_message = msg
+        self.toast_timer = duration
+
+    def _max_k(self) -> int:
+        return max(1, len(self.entries))
+
+    def _increment_k(self) -> None:
+        max_k = self._max_k()
+        if self.top_k_value < max_k:
+            self.top_k_value += 1
+            self._show_toast(f"Top-{self.top_k_value} shown", 1.0)
+        else:
+            self._show_toast("Already showing all racers", 1.0)
+
+    def _decrement_k(self) -> None:
+        if self.top_k_value > 1:
+            self.top_k_value -= 1
+            self._show_toast(f"Top-{self.top_k_value} shown", 1.0)
+        else:
+            self._show_toast("Minimum Top-1", 1.0)
+
+    def update(self, dt_ms: int) -> None:
+        if self.toast_timer > 0.0:
+            self.toast_timer = max(0.0, self.toast_timer - dt_ms / 1000.0)
+            if self.toast_timer <= 0.0:
+                self.toast_message = ""
+
     # ------------------------------------------------------------------
     def handle_event(self, event: pygame.event.Event) -> str | None:
         if event.type == pygame.KEYDOWN:
@@ -111,10 +146,9 @@ class Dashboard:
             if event.key == pygame.K_TAB:
                 self.method_idx = (self.method_idx + 1) % len(self.method_names)
             if event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
-                self.top_k_value = min(max(1, len(self.entries)),
-                                       self.top_k_value + 1)
+                self._increment_k()
             if event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
-                self.top_k_value = max(1, self.top_k_value - 1)
+                self._decrement_k()
 
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             pos = event.pos
@@ -125,11 +159,10 @@ class Dashboard:
                     self.method_idx = idx
                     return None
             if self.btn_k_minus.collidepoint(pos):
-                self.top_k_value = max(1, self.top_k_value - 1)
+                self._decrement_k()
                 return None
             if self.btn_k_plus.collidepoint(pos):
-                self.top_k_value = min(max(1, len(self.entries)),
-                                       self.top_k_value + 1)
+                self._increment_k()
                 return None
 
         return None
@@ -142,6 +175,15 @@ class Dashboard:
         self._draw_table()
         top = self._topk()
         self._draw_topk(top)
+
+        if self.toast_timer > 0.0 and self.toast_message:
+            toast_surf = self.font_small_b.render(self.toast_message, True, ACCENT_DEEP)
+            toast_rect = toast_surf.get_rect(center=(C.SCREEN_WIDTH // 2, C.SCREEN_HEIGHT - 64))
+            pill_rect = toast_rect.inflate(28, 12)
+            D.draw_neu_raised(self.screen, pill_rect, 12,
+                              ACCENT_SOFT, BG_SHADOW_DARK, BG_LIGHT_HIGH,
+                              shadow_offset=2, shadow_blur=5)
+            self.screen.blit(toast_surf, toast_rect)
 
         D.draw_neu_text(
             self.screen,
@@ -252,7 +294,7 @@ class Dashboard:
                 ry += row_h
 
         # Tie-breaker rule note
-        rule_txt = "Comparator (Section 4.6): Wins ↓  →  Sum Finish Pos ↑  →  Best Fastest Lap ↑  →  Racer ID ↑"
+        rule_txt = "Comparator (Section 4.6): Points ↓  →  Wins ↓  →  Sum Pos ↑  →  Fastest Lap ↑  →  Racer ID ↑"
         self.screen.blit(
             self.font_small.render(rule_txt, True, TEXT_MUTED),
             (self.standings_card.x + 24, self.standings_card.bottom - 36),
@@ -262,17 +304,46 @@ class Dashboard:
         D.draw_neu_raised(self.screen, self.topk_card, 20,
                           BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH)
 
+        n_entries = len(self.entries)
         self.screen.blit(
-            self.font_head.render(f"TOP-{self.top_k_value} VIEW (HEAP)", True, TEXT_DARK),
-            (self.topk_card.x + 22, self.topk_card.y + 20),
+            self.font_sub.render(f"TOP-{self.top_k_value} of {n_entries} RACERS", True, TEXT_DARK),
+            (self.topk_card.x + 22, self.topk_card.y + 22),
         )
 
-        # [-] and [+] k adjustment pills
-        for rect, lbl in [(self.btn_k_minus, "−"), (self.btn_k_plus, "+")]:
-            D.draw_neu_raised(self.screen, rect, 10,
-                              BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH,
-                              shadow_offset=2, shadow_blur=5)
-            D.draw_neu_text(self.screen, lbl, self.font_head, ACCENT_DEEP, rect.center)
+        # [-] and [+] k adjustment pills with visual enabled/disabled state
+        minus_enabled = self.top_k_value > 1
+        plus_enabled = self.top_k_value < n_entries
+        mouse_pos = pygame.mouse.get_pos()
+
+        for rect, lbl, enabled in [
+            (self.btn_k_minus, "−", minus_enabled),
+            (self.btn_k_plus, "+", plus_enabled),
+        ]:
+            alpha = self._btn_alpha(enabled)
+            if enabled:
+                D.draw_neu_raised(self.screen, rect, 10,
+                                  BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH,
+                                  shadow_offset=2, shadow_blur=5)
+                D.draw_neu_text(self.screen, lbl, self.font_head, ACCENT_DEEP, rect.center)
+            else:
+                pad = 8
+                btn_surf = pygame.Surface((rect.w + pad * 2, rect.h + pad * 2), pygame.SRCALPHA)
+                local_rect = pygame.Rect(pad, pad, rect.w, rect.h)
+                dim_bg = blend_color(BG_BASE, BG_SHADOW_DARK, 0.16)
+                dim_fg = blend_color(ACCENT_DEEP, BG_BASE, 0.45)
+                D.draw_neu_pressed(btn_surf, local_rect, 10,
+                                   dim_bg, BG_SHADOW_DARK, BG_LIGHT_HIGH, inset=2)
+                D.draw_neu_text(btn_surf, lbl, self.font_head, dim_fg, local_rect.center)
+                btn_surf.set_alpha(alpha)
+                self.screen.blit(btn_surf, (rect.x - pad, rect.y - pad))
+
+        if (not plus_enabled) and self.btn_k_plus.collidepoint(mouse_pos):
+            tip_surf = self.font_small.render("at max", True, TEXT_DARK)
+            tip_rect = tip_surf.get_rect(midbottom=(self.btn_k_plus.centerx, self.btn_k_plus.y - 4))
+            tip_box = tip_rect.inflate(10, 4)
+            pygame.draw.rect(self.screen, (252, 248, 255), tip_box, border_radius=6)
+            pygame.draw.rect(self.screen, (195, 185, 215), tip_box, width=1, border_radius=6)
+            self.screen.blit(tip_surf, tip_rect)
 
         well = pygame.Rect(
             self.topk_card.x + 20, self.topk_card.y + 66,
@@ -281,40 +352,60 @@ class Dashboard:
         pygame.draw.rect(self.screen, (244, 240, 252), well, border_radius=14)
         pygame.draw.rect(self.screen, (210, 200, 228), well, width=1, border_radius=14)
 
-        if not top:
+        slots_to_show = max(len(top), self.top_k_value)
+        if slots_to_show == 0:
             D.draw_neu_text(self.screen, "No qualifiers yet.",
                             self.font_body, TEXT_MUTED, well.center)
         else:
             cy = well.y + 14
             card_h = 58
-            for i, e in enumerate(top, start=1):
-                if cy + card_h > well.bottom - 8:
+            for i in range(1, slots_to_show + 1):
+                if cy + card_h > well.bottom - 26:
                     break
                 c_rect = pygame.Rect(well.x + 12, cy, well.w - 24, card_h - 6)
-                D.draw_neu_raised(self.screen, c_rect, 12,
-                                  BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH,
-                                  shadow_offset=2, shadow_blur=5)
+                if i <= len(top):
+                    e = top[i - 1]
+                    D.draw_neu_raised(self.screen, c_rect, 12,
+                                      BG_BASE, BG_SHADOW_DARK, BG_LIGHT_HIGH,
+                                      shadow_offset=2, shadow_blur=5)
 
-                badge_col = WARNING if i == 1 else ACCENT
-                pygame.draw.circle(self.screen, badge_col, (c_rect.x + 24, c_rect.centery), 13)
-                b_txt = self.font_small_b.render(str(i), True, BG_LIGHT_HIGH)
-                self.screen.blit(b_txt, b_txt.get_rect(center=(c_rect.x + 24, c_rect.centery)))
+                    badge_col = WARNING if i == 1 else ACCENT
+                    pygame.draw.circle(self.screen, badge_col, (c_rect.x + 24, c_rect.centery), 13)
+                    b_txt = self.font_small_b.render(str(i), True, BG_LIGHT_HIGH)
+                    self.screen.blit(b_txt, b_txt.get_rect(center=(c_rect.x + 24, c_rect.centery)))
 
-                rcol = get_racer_color(e.racer_id)
-                pygame.draw.circle(self.screen, rcol, (c_rect.x + 52, c_rect.centery), 6)
+                    rcol = get_racer_color(e.racer_id)
+                    pygame.draw.circle(self.screen, rcol, (c_rect.x + 52, c_rect.centery), 6)
 
-                r_label = "YOU (R0)" if e.racer_id == 0 else f"Racer #{e.racer_id}"
-                self.screen.blit(self.font_body_b.render(r_label, True, TEXT_DARK),
-                                 (c_rect.x + 68, c_rect.y + 7))
+                    r_label = "YOU (R0)" if e.racer_id == 0 else f"Racer #{e.racer_id}"
+                    self.screen.blit(self.font_body_b.render(r_label, True, TEXT_DARK),
+                                     (c_rect.x + 68, c_rect.y + 7))
 
-                lap_s = f"{e.best_fastest_lap:.2f}s" if e.best_fastest_lap < float("inf") else "—"
-                sub_s = f"{e.wins} wins · sum {e.sum_of_finish_positions} · lap {lap_s}"
-                self.screen.blit(self.font_small.render(sub_s, True, TEXT_MUTED),
-                                 (c_rect.x + 68, c_rect.y + 29))
+                    lap_s = f"{e.best_fastest_lap:.2f}s" if e.best_fastest_lap < float("inf") else "—"
+                    sub_s = f"{e.wins} wins · sum {e.sum_of_finish_positions} · lap {lap_s}"
+                    self.screen.blit(self.font_small.render(sub_s, True, TEXT_MUTED),
+                                     (c_rect.x + 68, c_rect.y + 29))
 
-                pts_s = self.font_sub.render(f"{e.total_points} pts", True, ACCENT_DEEP)
-                self.screen.blit(pts_s, (c_rect.right - 14 - pts_s.get_width(), c_rect.y + 14))
+                    pts_s = self.font_sub.render(f"{e.total_points} pts", True, ACCENT_DEEP)
+                    self.screen.blit(pts_s, (c_rect.right - 14 - pts_s.get_width(), c_rect.y + 14))
+                else:
+                    # Empty placeholder slot when k > len(entries)
+                    pygame.draw.rect(self.screen, (232, 228, 240), c_rect, border_radius=12)
+                    pygame.draw.rect(self.screen, (205, 200, 218), c_rect, width=1, border_radius=12)
+                    pygame.draw.circle(self.screen, (180, 176, 192), (c_rect.x + 24, c_rect.centery), 13)
+                    b_txt = self.font_small_b.render(str(i), True, BG_LIGHT_HIGH)
+                    self.screen.blit(b_txt, b_txt.get_rect(center=(c_rect.x + 24, c_rect.centery)))
+                    self.screen.blit(self.font_body.render("—", True, TEXT_MUTED),
+                                     (c_rect.x + 68, c_rect.y + 14))
                 cy += card_h
+
+            if n_entries > self.top_k_value:
+                rem = n_entries - self.top_k_value
+                cutoff_txt = f"{rem} more racer{'s' if rem != 1 else ''} below cutoff"
+                self.screen.blit(
+                    self.font_small.render(cutoff_txt, True, TEXT_MUTED),
+                    (well.x + 14, well.bottom - 22),
+                )
 
         # Complexity footer inside top-k card
         self.screen.blit(

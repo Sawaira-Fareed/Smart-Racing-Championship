@@ -327,59 +327,10 @@ questions on any algorithm.
 
 ---
 
-## Submission Checklist
-
-- [ ] ZIP named 24I-3043_24I-3180_24I-3150_SE-C.zip
-- [ ] Includes game, source code, assets, README
-- [ ] Includes technical report PDF
-- [ ] Includes experiments + CSVs
-- [ ] python run.py works on a clean machine
-- [ ] All 5 experiments produce CSVs
-- [ ] All 137 tests pass (18 files)
-- [ ] All 3 circuits validate
-- [ ] No code copied from other groups
-- [ ] Third-party credits (Pygame under LGPL, pytest for unit testing)
-
----
-
-## Viva Preparation Pointers
-
-Be ready to answer:
-
-Modeling:
-- Why adjacency list over matrix? (O(V+E) vs O(V^2) for sparse graphs)
-- Show normalization: reference values, weights, rationale
-- Show a circuit where Speed vs Economy presets pick different routes
-  (see challenge2 output — 4 divergent pairs on circuit 1)
-
-Algorithms:
-- Why is Dijkstra optimal only for non-negative costs?
-- Is your A* heuristic admissible? Prove it, or explain h=0 fallback
-- Show your DP recurrence; reconstruct a solution
-- Give a greedy-suboptimal example (spec_ABC, team_2)
-- How does your event heap break ties? Show simultaneous events
-- Why lazy deletion for cancellation? Memory trade-off?
-- Show your total comparator and prove 3 sorts agree
-
-Experiments:
-- Why 5+ runs after warm-up?
-- Show your raw CSV data
-- Why did A* expand more (or fewer) vertices than Dijkstra in test X?
-- Verify DP against exhaustive on this small case
-
-Integration:
-- Open Algorithm Lab and Racing Screen; prove they call the same function
-- Block an edge mid-race; show route recalculation without restart
-- Show a racer with insufficient fuel hitting the DNF rule
-
----
-
-## License & Credits
+## Credits
 
 - Framework: Pygame (LGPL)
 - Graphics: All graphics are drawn procedurally using Pygame primitive functions (`pygame.draw.circle`, `.line`, `.rect`). No external sprite or asset packs were used.
-- All code written by the three group members
-- No code copied from other groups
 
 ---
 
