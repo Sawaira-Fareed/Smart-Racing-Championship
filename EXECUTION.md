@@ -13,8 +13,7 @@ Last verified commit: 4e0dbc0
 - pip
 - Git (for cloning)
 
-No assets are required to run — graphics are drawn procedurally with pygame.draw.
-Kenney Racing Pack is optional (see ASSETS.md).
+No assets are required to run — all graphics are drawn procedurally using Pygame primitive functions (`pygame.draw.circle`, `.line`, `.rect`). No external sprite or asset packs were used.
 
 ---
 
@@ -123,7 +122,7 @@ If pytest is installed, you can also run:
 
 pytest tests\ -v
 
-Expected: 123 baseline tests + integration tests pass (0 failures).
+Expected: 137 tests across 18 test files pass (0 failures).
 
 ---
 
@@ -133,7 +132,7 @@ python tools\check_circuits.py
 
 Expected output:
 
-circuit_1.json: OK  V=19  E=30  checkpoints=10  shortcuts=2
+circuit_1.json: OK  V=19  E=29  checkpoints=10  shortcuts=2
 circuit_2.json: OK  V=19  E=28  checkpoints=10  shortcuts=2
 circuit_3.json: OK  V=21  E=30  checkpoints=10  shortcuts=2
 
@@ -225,22 +224,21 @@ Fix: git stash
 Before zipping and uploading:
 
 [ ] python run.py opens and you can complete one full championship to Dashboard
-[ ] pytest tests\ -v passes (123 baseline + integration tests)
+[ ] pytest tests\ -v passes (137 tests across 18 files)
 [ ] tools\check_circuits.py shows 3 OK
 [ ] All 5 experiments write CSVs to experiments/results/
 [ ] All 3 challenge scripts write reports to experiments/results/challengeN/
 [ ] report/technical_report.pdf exists
 [ ] No __pycache__ folders committed (git status should be clean)
-[ ] README.md, Context.md, EXECUTION.md, ASSETS.md committed
+[ ] README.md, Context.md, EXECUTION.md, AUDIT.md, TEAM.md committed
 
-ZIP naming: 24I-XXXX_24I-YYYY_24I-ZZZZ_Section.zip
-(use actual registration numbers and section)
+ZIP naming: 24I-3043_24I-3180_24I-3150_SE-C.zip
 
 ZIP contents:
   run.py
   requirements.txt
-  README.md, Context.md, EXECUTION.md, ASSETS.md
-  assets/ (with tracks/ and optional sprites/)
+  README.md, Context.md, EXECUTION.md, AUDIT.md, TEAM.md
+  assets/ (with tracks/)
   src/
   experiments/ (with results/)
   tests/
@@ -263,7 +261,7 @@ If every line says "ALL PASSED" or "OK", you are ready to play the game.
 
 ## 14. Contact
 
-Group members (registration numbers to be filled before submission):
-- 24I-XXXX — Member A — core, routing, sorting
-- 24I-YYYY — Member B — engine, events, AI
-- 24I-ZZZZ — Member C — DP, greedy, MST, tracks
+Group members (Section SE-C):
+- 24I-3043 — Sawaira Fareed — core, routing, sorting
+- 24I-3180 — Ermish Tabassum — engine, events, AI
+- 24I-3150 — Hanzala Ahsan — DP, greedy, MST, tracks

@@ -564,7 +564,7 @@ This is a critical flaw: points earned across the championship are ignored.
 - **`README.md` Claims vs Reality:**
   - Setup instructions (`pip install -r requirements.txt`, `python run.py`, `pytest tests/ -v`) are accurate and functional.
   - Controls list includes Track Explorer controls (`Click vertex`, `Shift+Click`, `TAB`, `SPACE`), but Track Explorer is completely unreachable in `run.py`.
-- **`ASSETS.md`:** Accurately documents Kenney Racing Pack (CC0) and credits it. Notes that graphics currently run on procedural `pygame.draw` primitives.
+- **Procedural Graphics:** All graphics are drawn procedurally using Pygame primitive functions (`pygame.draw.circle`, `.line`, `.rect`). No external sprite or asset packs were used. This aligns with the project specification's emphasis that this is an algorithms project, not a graphics project.
 - **`constants.py`:** Rule values and normalization references (`REF_DISTANCE=200.0`, `REF_TIME=5.0`, `REF_FUEL=15.0`) are well-documented.
 
 ---
@@ -589,7 +589,7 @@ This is a critical flaw: points earned across the championship are ignored.
 
 The following components were inspected at a high level for integration safety but were not deep-audited for algorithmic complexity:
 - **`src/utils/drawing.py`:** Procedural pygame rendering helpers for nodes, edges, cars, HUD, and UI overlays. Verified functional.
-- **`ASSETS.md` & Kenney Sprites:** Image asset plans and Kenney Racing Pack CC0 licensing. Verified CC0 compliance.
+- **Procedural Rendering Policy:** All graphics are drawn procedurally using Pygame primitive functions (`pygame.draw.circle`, `.line`, `.rect`). No external sprite or asset packs were used.
 - **Internal Member Management Docs:** `MEMBER3_PLAN.md`, `STATUS.md`, `Context.md`, and `EXECUTION.md`.
 
 ---
